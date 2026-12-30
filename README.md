@@ -97,6 +97,8 @@ On Windows use `start.bat` / `start.bat --phone`. Or run it yourself:
 `python3 -m aimodel.server` (this device only, `http://127.0.0.1:8765`) or
 `python3 -m aimodel.server --host 0.0.0.0` (other devices on your Wi-Fi too).
 
+- **This device only** means just that: without a token the server refuses requests that come from other websites or
+  other addresses. Scripts must send `Content-Type: application/json`.
 - **On the phone itself (Android):** run it in Termux (see *Run it on Android*), then open
   `http://127.0.0.1:8765` in Chrome and choose **Add to Home screen**.
 - **From a computer to your phone:** use `--host 0.0.0.0`. It prints a link with a private access token,
@@ -172,6 +174,10 @@ When you type something, it:
 4. **Looks things up:** for a question it can't answer, it reads Wikipedia
    and tries again (if web lookups are on).
 5. **Asks you:** if it still doesn't know, you teach it.
+
+Sums, unit conversions and short number stories ("Tom has 5 apples and buys 3 more...") are worked out exactly by
+code, not guessed. A story it can't follow for certain is declined. If you taught it an answer to exactly the same
+question (`/teach what is 9/11? => ...`), your answer wins over the calculator.
 
 ### Greetings and small talk
 

@@ -21,8 +21,18 @@ _ONES = {w: i for i, w in enumerate(
 _TENS = {w: 10 * i for i, w in enumerate(
     "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()) if w != "_"}
 _SCALES = {"hundred": 100, "thousand": 1000, "million": 10**6, "billion": 10**9}
-_NUMWORD = re.compile(r"\b(?:" + "|".join(list(_ONES) + list(_TENS) + list(_SCALES)) + r")(?:[\s-]+(?:and\s+)?(?:"
-                      + "|".join(list(_ONES) + list(_TENS) + list(_SCALES)) + r"))*\b")
+_SMALL = (r"(?:(?:" + "|".join(_TENS) + r")(?:[\s-]+(?:one|two|three|four|five|six|seven|eight|nine)\b)?|(?:"
+          + "|".join(sorted(_ONES, key=len, reverse=True)) + r"))\b")
+_HUNDREDS = r"(?:(?:" + _SMALL + r"[\s-]+)?hundred\b(?:\s+(?:and\s+)?" + _SMALL + r")?|" + _SMALL + r")"
+_THOUSANDS = r"(?:" + _HUNDREDS + r"[\s-]+)?(?:thousand|million|billion)\b"
+# "two hundred and five" is one number, but "five and six" and "eight, nine" are two
+_NUMWORD = re.compile(r"\b(?:" + _THOUSANDS + r"(?:\s+(?:and\s+)?" + _THOUSANDS + r")*(?:\s+(?:and\s+)?" + _HUNDREDS
+                      + r")?|" + _HUNDREDS + r")")
+
+_NUM = r"-?\d[\d,]*(?:\.\d+)?"
+_LIST = r"(" + _NUM + r"(?:(?:\s*,\s*and\s+|\s*,\s*|\s+and\s+|\s*\+\s*)" + _NUM + r")+)"
+MAX_FACTORIAL = 170      # bigger answers have hundreds of digits, and huge ones would never finish
+MAX_POWER_BITS = 10_000  # about 3,000 digits
 
 _PHRASES = [  # (pattern, replacement) applied in order to the lower-cased text
     (r"\bto the power of\b|\braised to\b|\bpower\b", "**"),
@@ -39,7 +49,7 @@ _NOISE = re.compile(r"\b(what|whats|what's|is|are|equals?|equal to|calculate|com
 _BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
         ast.Div: operator.truediv, ast.Mod: operator.mod, ast.FloorDiv: operator.floordiv}
 _FUNCS = {"sqrt": math.sqrt, "cbrt": lambda v: math.copysign(abs(v) ** (1 / 3), v), "abs": abs,
-          "fact": lambda v: math.factorial(int(v)), "ln": math.log, "log": math.log10,
+          "fact": lambda v: _factorial(v), "ln": math.log, "log": math.log10,
           "round": round, "floor": math.floor, "ceil": math.ceil}
 
 
@@ -60,29 +70,69 @@ def words_to_numbers(text: str) -> str:
                 total += max(current, 1) * _SCALES[w]
                 current = 0
         return str(total + current)
+    text = re.sub(r"\b(\d+(?:\.\d+)?)\s+(hundred|thousand|million|billion)\b",  # "1.5 million"
+                  lambda m: _format(Fraction(m.group(1)) * _SCALES[m.group(2)]), text)
     return _NUMWORD.sub(convert, text)
 
 
+def join_thousands(text: str) -> str:
+    """'1,200' -> '1200', but the commas in '4,8,12' stay."""
+    return re.sub(r"(?<![\d,.])\d{1,3}(?:,\d{3})+(?![\d,]*\d)", lambda m: m.group(0).replace(",", ""), text)
+
+
+def _list_numbers(items: str) -> list[str]:
+    """The numbers in '4,8 and 12'. A comma may separate them or be part of one ('1,200')."""
+    joined = re.findall(r"-?\d+(?:\.\d+)?", join_thousands(items))
+    apart = re.findall(r"-?\d+(?:\.\d+)?", items)
+    if joined == apart or len(joined) == 1:
+        return apart
+    last = re.split(r"\band\b|\+", items)[-1]
+    if re.search(r"\d,\s", items) or "," in last:  # "1,200, 1,300", "1,200 and 1,300"
+        return joined
+    raise ValueError("'1,200 and 300' could be two numbers or three")
+
+
 def _normalise(text: str) -> str:
-    t = text.lower().replace(",", "").replace("’", "'")
-    t = re.sub(r"(?<=\d),(?=\d{3})", "", t)
+    t = text.lower().replace("’", "'")
     t = words_to_numbers(t)
+
+    def combine(m: re.Match) -> str:
+        name, numbers = m.group(1), _list_numbers(m.group(2))
+        body = "(" + ("*" if name == "product of" else "+").join(numbers) + ")"
+        return body + (f"/{len(numbers)}" if name in ("average of", "mean of") else "")
+    t = re.sub(r"\b(sum of|total of|product of|average of|mean of|add)\s+(?:the\s+)?(?:numbers\s+)?" + _LIST, combine, t)
+    t = join_thousands(t).replace(",", " ")
+    one = r"(-?\d+(?:\.\d+)?)"
+    t = re.sub(r"\bsubtract\s+" + one + r"\s+from\s+" + one, r"(\2-\1)", t)
+    t = re.sub(r"\bmultiply\s+" + one + r"\s+(?:by|and|with)\s+" + one, r"(\1*\2)", t)
+    t = re.sub(r"\bdivide\s+" + one + r"\s+by\s+" + one, r"(\1/\2)", t)
     t = re.sub(r"(\d+(?:\.\d+)?)\s*(?:%|percent|per cent)\s*of\s*", r"(\1/100)*", t)
     t = re.sub(r"\bhalf of\s*", "(1/2)*", t)
     t = re.sub(r"\b(?:square root|sqrt)(?: of)?\s*", "sqrt ", t)
     t = re.sub(r"\bcube root(?: of)?\s*", "cbrt ", t)
     t = re.sub(r"\bfactorial of\s*(\d+)|\b(\d+)\s*!", lambda m: f"fact({m.group(1) or m.group(2)})", t)
     t = re.sub(r"\b(sqrt|cbrt|ln|log|abs)\s+(\d+(?:\.\d+)?)", r"\1(\2)", t)
-    t = re.sub(r"\badd\s+(\d+(?:\.\d+)?)\s+(?:and|to)\s+(\d+(?:\.\d+)?)", r"\1+\2", t)
-    t = re.sub(r"\b(?:sum|total) of\s*([\d.\s+and]+)", lambda m: "+".join(re.findall(r"\d+(?:\.\d+)?", m.group(1))), t)
-    t = re.sub(r"\bproduct of\s*([\d.\s+and]+)", lambda m: "*".join(re.findall(r"\d+(?:\.\d+)?", m.group(1))), t)
-    t = re.sub(r"\b(?:average|mean) of\s*([\d.\s,+and]+)",
-               lambda m: "(" + "+".join(n := re.findall(r"\d+(?:\.\d+)?", m.group(1))) + f")/{len(n)}", t)
+    t = re.sub(r"\badd\s+(\d+(?:\.\d+)?)\s+to\s+(\d+(?:\.\d+)?)", r"\1+\2", t)
     for pat, rep in _PHRASES:
         t = re.sub(pat, rep, t)
     t = t.replace("^", "**").replace("%%", "%")
     t = _NOISE.sub(" ", t)
-    return re.sub(r"\s+", "", t)
+    if re.search(r"[\d.]\s+[\d.]", t):
+        raise ValueError("two numbers with nothing between them")  # never glue "2, 3" into 23
+    t = re.sub(r"\s+", "", t)
+    return t[1:-1] if re.fullmatch(r"\([^()]*\)", t) else t
+
+
+class TooBig(Exception):
+    """A calculation that would take far too long, or give an answer nobody could read."""
+
+
+def _factorial(v: float) -> int:
+    if v < 0 or not v.is_integer():
+        raise ValueError("factorials are for whole numbers")
+    if v > MAX_FACTORIAL:
+        raise TooBig
+    return math.factorial(int(v))
 
 
 def _eval(node):
@@ -98,6 +148,8 @@ def _eval(node):
         if isinstance(node.op, ast.Pow):
             if b.denominator != 1 or abs(b) > 1000 or abs(a) > 10**6:
                 return Fraction(float(a) ** float(b)) if abs(b) <= 1000 else _fail()
+            if (a.numerator.bit_length() + a.denominator.bit_length()) * abs(b) > MAX_POWER_BITS:
+                raise TooBig
             return a ** int(b)
         if type(node.op) in _BIN:
             if isinstance(node.op, (ast.Div, ast.Mod, ast.FloorDiv)) and b == 0:
@@ -131,7 +183,10 @@ def solve(text: str):
         v = Fraction(pct.group(1)) / Fraction(pct.group(2)) * 100
         return {"answer": _format(v) + "%", "expression": f"{pct.group(1)} / {pct.group(2)} * 100",
                 "steps": [f"{pct.group(1)} / {pct.group(2)} * 100 = {_format(v)}"]}
-    expr = _normalise(t)
+    try:
+        expr = _normalise(t)
+    except ValueError:  # it isn't clear what the numbers are
+        return None
     # Needs a real operation: an operator, a function, or a bracket - not just a lone number.
     if not expr or not re.search(r"[-+*/%()]|fact|sqrt|cbrt|ln|log|abs", expr):
         return None
@@ -140,14 +195,17 @@ def solve(text: str):
     try:
         tree = ast.parse(expr, mode="eval")
         value = _eval(tree)
+        answer, steps = _format(value), _steps(tree)
+    except TooBig:
+        return {"answer": None, "expression": expr, "steps": ["the answer would be too big to work out"],
+                "error": "That number is too big for me to work out."}
     except ZeroDivisionError:
         return {"answer": None, "expression": expr, "steps": ["division by zero is undefined"],
                 "error": "Dividing by zero is undefined."}
     except (SyntaxError, ValueError, OverflowError, TypeError, RecursionError):
         return None
     pretty = re.sub(r"(?<=[\d)])([-+*/%])(?=[\d(])", r" \1 ", expr).replace("* *", "**")
-    steps = _steps(tree)
-    return {"answer": _format(value), "expression": pretty, "steps": steps}
+    return {"answer": answer, "expression": pretty, "steps": steps}
 
 
 def _steps(tree) -> list[str]:

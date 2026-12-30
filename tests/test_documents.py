@@ -150,7 +150,8 @@ class TestUpload(unittest.TestCase):
 
     def post(self, body):
         req = urllib.request.Request(f"http://127.0.0.1:{self.httpd.server_address[1]}/api/dataset",
-                                     data=json.dumps(body).encode())
+                                     data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
 

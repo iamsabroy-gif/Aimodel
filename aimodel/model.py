@@ -269,6 +269,13 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
         scored.sort(reverse=True)
         return scored
 
+    def _taught_exactly(self, text: str) -> int | None:
+        """The trusted memory whose prompt is this very text (ignoring case, spaces and final punctuation)."""
+        def plain(s: str) -> str:
+            return " ".join(s.lower().split()).rstrip("?.! ")
+        same = [i for i, m in enumerate(self.memories) if m["weight"] > 0 and plain(m["prompt"]) == plain(text)]
+        return max(same, key=lambda i: (self.memories[i]["weight"], i)) if same else None
+
     def respond(self, text: str, use_web: bool = False, notify=None,
                 learn: bool = True) -> tuple[str | None, float]:
         """Reply to `text`. Returns (response or None if unsure, confidence).
@@ -296,7 +303,13 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
                 self.last_reply = f"{talk['reply']} {reply}"
                 return self.last_reply, confidence
             talk = None  # more than a greeting that I can't answer: handle the whole message
-        if (calc := mathsolver.solve(text) or solve_story(text) or convert_units(text)) is not None:  # sums are calculated, never guessed
+        # Sums are calculated, never guessed - unless you taught me an answer to exactly this ("what is 9/11?").
+        calc = mathsolver.solve(text) or solve_story(text) or convert_units(text)
+        if calc is not None and (taught := self._taught_exactly(text)) is not None:
+            calc = None
+            ranked = [r for r in ranked if r[1] == taught]
+            best = max(ranked[0][0], self.threshold)
+        if calc is not None:
             self.last_reply = calc["error"] if "error" in calc else (
                 f"The answer is {calc['answer']}.  (steps: {'; '.join(calc['steps'])})" if calc.get("story") else (
                 f"{calc['expression']} = {calc['answer']}"

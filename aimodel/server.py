@@ -31,6 +31,7 @@ APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the folder that holds aimodel/ (and .git)
 CHECK_EVERY = float(os.environ.get("AIMODEL_CHECK_SECONDS", 30 * 60))  # seconds between automatic looks at GitHub
 MAX_BODY = 25_000_000  # bytes: the biggest dataset upload
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 NET_ERRORS = (urllib.error.URLError, TimeoutError, OSError, ValueError)
 
 
@@ -291,6 +292,28 @@ def make_handler(state: AppState, token: str | None):
             given = self.headers.get("Authorization", "").removeprefix("Bearer ").strip()
             return hmac.compare_digest(given, token)
 
+        def _foreign(self) -> str | None:
+            """Why this request may come from another website, or None if it is fine.
+
+            Without a token (this device only) any page open in the browser could otherwise send requests here
+            and teach or read the model. With a token, the token already keeps them out.
+            """
+            if token:
+                return None
+            host = self.headers.get("Host", "")
+            try:
+                name = urlparse("//" + host).hostname
+            except ValueError:
+                name = None
+            if name not in LOCAL_HOSTS:
+                return "This app only answers on this device (http://127.0.0.1). Use --host 0.0.0.0 for others."
+            origin = self.headers.get("Origin")
+            if origin is not None and origin.lower() != "http://" + host.lower():
+                return "Requests from other websites are not allowed."
+            if self.command == "POST" and self.headers.get_content_type() != "application/json":
+                return "Send JSON (Content-Type: application/json)."
+            return None
+
         def _body(self) -> dict:
             length = int(self.headers.get("Content-Length") or 0)
             if length > MAX_BODY:
@@ -305,6 +328,8 @@ def make_handler(state: AppState, token: str | None):
         def do_GET(self) -> None:
             path = urlparse(self.path)
             if path.path.startswith("/api/"):
+                if problem := self._foreign():
+                    return self._json({"error": problem}, 403)
                 if not self._authorized():
                     return self._json({"error": "Not authorized. Open the link the server printed."}, 401)
                 try:
@@ -316,6 +341,8 @@ def make_handler(state: AppState, token: str | None):
         def do_POST(self) -> None:
             if not self.path.startswith("/api/"):
                 return self._json({"error": "not found"}, 404)
+            if problem := self._foreign():
+                return self._json({"error": problem}, 403)
             if not self._authorized():
                 return self._json({"error": "Not authorized. Open the link the server printed."}, 401)
             try:
@@ -456,7 +483,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--token", help="access token for other devices (made up for you if omitted)")
     args = ap.parse_args(argv)
 
-    local = args.host in ("127.0.0.1", "localhost", "::1")
+    local = args.host in LOCAL_HOSTS
     token = None if local else (args.token or secrets.token_urlsafe(9))
     httpd = serve(args.brain, args.host, args.port, not args.offline, token)
     restart_args = ["--brain", args.brain, "--host", args.host, "--port", str(args.port)]
