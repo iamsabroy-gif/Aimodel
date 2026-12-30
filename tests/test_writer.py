@@ -128,6 +128,36 @@ class TestTinyTransformer(unittest.TestCase):
         self.assertIsInstance(text, str)
 
 
+class TestLlamaDesign(TestTinyTransformer):
+    """The same checks for the Llama-style design, with heads sharing keys and values."""
+
+    def setUp(self):
+        self.tok = CharTokenizer.build([NOTES])
+        self.net = TinyTransformer.random(self.tok, n_layer=2, n_head=4, d_model=32, block_size=96,
+                                          arch="llama", n_kv_head=2)
+        self.ids = self.tok.prompt("What are cats?", ["Cats are mammals."], 60)
+
+    def test_it_is_llama_shaped(self):
+        self.assertEqual(self.net.arch, "llama")
+        self.assertNotIn("pos_emb", self.net.w)  # rotary positions need no table
+        self.assertFalse([k for k in self.net.w if k.endswith(".b")])  # no biases
+        self.assertEqual(self.net.w["h0.attn.wk"].shape, (32, 16))  # 2 key/value heads of 8, not 4
+        self.assertEqual(self.net.w["h0.mlp.gate.w"].shape, (32, 96))
+
+    def test_rotary_positions_matter(self):
+        # the same tokens in a different order must give different scores (no position table to tell them apart)
+        a, b = self.net.forward([10, 11, 12])[-1], self.net.forward([11, 10, 12])[-1]
+        self.assertGreater(float(np.abs(a - b).max()), 1e-6)
+
+    def test_old_writers_are_still_gpt(self):
+        old = TinyTransformer.random(self.tok)
+        cfg = dict(old.cfg)
+        self.assertNotIn("arch", cfg)  # files saved before this change have no "arch"
+        self.assertEqual(TinyTransformer(cfg, old.w, self.tok).arch, "gpt")
+        with self.assertRaises(ValueError):
+            TinyTransformer({**cfg, "arch": "mamba"}, old.w, self.tok)
+
+
 class TestGrounding(unittest.TestCase):
     EVIDENCE = ["Cats are mammals.", "Mammals are warm-blooded animals."]
 
@@ -324,6 +354,48 @@ class TestTraining(unittest.TestCase):
             with self.assertRaises(SystemExit) as mps:
                 pick_device(torch, "mps")
             self.assertIn("Apple", str(mps.exception))
+
+    def test_numpy_and_pytorch_agree_for_both_designs(self):
+        import torch
+        from aimodel.train_writer import _torch_model, from_numpy, to_numpy
+        tok = CharTokenizer.build([NOTES])
+        ids = tok.prompt("What are cats?", ["Cats are mammals."], 60)
+        for arch, kv in (("gpt", None), ("llama", 2)):
+            torch.manual_seed(0)
+            model = _torch_model(torch, len(tok), 96, 32, 2, 4, 0.0, arch=arch, n_kv_head=kv).eval()
+            with torch.no_grad():  # norms away from 1, so they are tested too
+                for name, p in model.named_parameters():
+                    if p.dim() == 1:
+                        p.uniform_(0.5, 1.5)
+            cfg = {"n_layer": 2, "n_head": 4, "d_model": 32, "block_size": 96, "vocab_size": len(tok)}
+            if arch == "llama":
+                cfg.update(arch="llama", n_kv_head=2, ffn=96, rope_theta=10000.0)
+            net = TinyTransformer(cfg, to_numpy(model, 2, arch), tok)
+            with torch.no_grad():
+                ref = model(torch.tensor([ids]))[0].numpy()
+            self.assertLess(float(np.abs(ref - net.forward(ids)).max()), 1e-4, arch)
+            again = _torch_model(torch, len(tok), 96, 32, 2, 4, 0.0, arch=arch, n_kv_head=kv).eval()
+            from_numpy(torch, again, net.w, 2, arch)
+            with torch.no_grad():
+                self.assertLess(float((again(torch.tensor([ids])) - model(torch.tensor([ids]))).abs().max()), 1e-6)
+
+    def test_train_a_llama_writer(self):
+        from aimodel import train_writer
+        m = model()
+        m.respond("What is Rex?")
+        with tempfile.TemporaryDirectory() as d:
+            m.export_training_data(d)
+            out = os.path.join(d, "writer.npz")
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                train_writer.main(["--data", d, "--out", out, "--size", "tiny", "--steps", "4", "--batch", "4",
+                                   "--device", "cpu", "--arch", "llama"])
+            self.assertIn("Model (llama)", log.getvalue())
+            self.assertEqual(TinyTransformer.load(out).arch, "llama")
+            with contextlib.redirect_stdout(io.StringIO()):  # resuming keeps the design
+                train_writer.main(["--data", d, "--out", out, "--resume", out, "--steps", "2", "--batch", "4"])
+            self.assertEqual(TinyTransformer.load(out).arch, "llama")
+            with self.assertRaises(SystemExit), contextlib.redirect_stdout(io.StringIO()):
+                train_writer.main(["--data", d, "--out", out, "--resume", out, "--steps", "1", "--arch", "gpt"])
 
     def test_train_save_load_and_resume(self):
         from aimodel import train_writer

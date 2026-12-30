@@ -31,7 +31,7 @@ from collections import Counter
 
 import numpy as np
 
-from .transformer import END, PAD, BPETokenizer, CharTokenizer, TinyTransformer
+from .transformer import END, PAD, BPETokenizer, CharTokenizer, TinyTransformer, ffn_size
 
 SIZES = {  # name: (layers, heads, dimensions, tokens of context)
     "tiny": (2, 2, 64, 128),     # for a quick test on a CPU
@@ -39,6 +39,7 @@ SIZES = {  # name: (layers, heads, dimensions, tokens of context)
     "base": (6, 6, 192, 384),    # about 3M parameters: the Kaggle default
     "large": (8, 8, 256, 384),   # about 7M parameters: needs a GPU; slower on a phone
 }
+KV_HEADS = {"tiny": 1, "small": 2, "base": 2, "large": 2}  # --arch llama: heads with their own keys and values
 
 
 def load_data(folder: str) -> tuple[list[dict], list[str]]:
@@ -52,8 +53,11 @@ def load_data(folder: str) -> tuple[list[dict], list[str]]:
     return examples, corpus
 
 
-def _torch_model(torch, n_vocab: int, block: int, d: int, n_layer: int, n_head: int, dropout: float):
-    """A GPT-style model that matches TinyTransformer's numpy maths exactly."""
+def _torch_model(torch, n_vocab: int, block: int, d: int, n_layer: int, n_head: int, dropout: float,
+                 arch: str = "gpt", n_kv_head: int | None = None, rope_theta: float = 10000.0):
+    """A PyTorch model that matches TinyTransformer's numpy maths exactly, for either design."""
+    if arch == "llama":
+        return _torch_llama(torch, n_vocab, block, d, n_layer, n_head, n_kv_head or n_head, dropout, rope_theta)
     nn, F = torch.nn, torch.nn.functional
 
     class Block(nn.Module):
@@ -92,35 +96,98 @@ def _torch_model(torch, n_vocab: int, block: int, d: int, n_layer: int, n_head: 
     return GPT()
 
 
-def to_numpy(model, n_layer: int) -> dict:
+def _torch_llama(torch, n_vocab: int, block: int, d: int, n_layer: int, n_head: int, n_kv: int,
+                 dropout: float, rope_theta: float):
+    """Llama-style: rotary positions, RMSNorm, SwiGLU, no biases, grouped-query attention."""
+    from .transformer import rope_tables
+    nn, F = torch.nn, torch.nn.functional
+    hd, f, group = d // n_head, ffn_size(d), n_head // n_kv
+
+    def rms(x, g, eps=1e-5):
+        x32 = x.float()  # in float32 even when training in float16, like Llama
+        return (x32 * torch.rsqrt(x32.pow(2).mean(-1, keepdim=True) + eps)).type_as(x) * g
+
+    def rotate(x, cos, sin):
+        half = x.shape[-1] // 2
+        return x * cos + torch.cat((-x[..., half:], x[..., :half]), dim=-1) * sin
+
+    class Block(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.ln1, self.ln2 = nn.Parameter(torch.ones(d)), nn.Parameter(torch.ones(d))
+            self.wq, self.wk = nn.Linear(d, d, bias=False), nn.Linear(d, n_kv * hd, bias=False)
+            self.wv, self.proj = nn.Linear(d, n_kv * hd, bias=False), nn.Linear(d, d, bias=False)
+            self.gate, self.up = nn.Linear(d, f, bias=False), nn.Linear(d, f, bias=False)
+            self.down, self.drop = nn.Linear(f, d, bias=False), nn.Dropout(dropout)
+
+        def forward(self, x, cos, sin):
+            b, t, _ = x.shape
+            h = rms(x, self.ln1)
+            q = rotate(self.wq(h).view(b, t, n_head, hd).transpose(1, 2), cos, sin)
+            k = rotate(self.wk(h).view(b, t, n_kv, hd).transpose(1, 2), cos, sin)
+            v = self.wv(h).view(b, t, n_kv, hd).transpose(1, 2)
+            if group > 1:  # each key/value head serves `group` query heads
+                k, v = k.repeat_interleave(group, dim=1), v.repeat_interleave(group, dim=1)
+            y = F.scaled_dot_product_attention(q, k, v, is_causal=True,
+                                               dropout_p=dropout if self.training else 0.0)
+            x = x + self.drop(self.proj(y.transpose(1, 2).reshape(b, t, d)))
+            h = rms(x, self.ln2)
+            return x + self.drop(self.down(F.silu(self.gate(h)) * self.up(h)))
+
+    class Llama(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.tok = nn.Embedding(n_vocab, d)
+            self.blocks = nn.ModuleList(Block() for _ in range(n_layer))
+            self.ln_f, self.drop = nn.Parameter(torch.ones(d)), nn.Dropout(dropout)
+            cos, sin = rope_tables(hd, block, rope_theta)
+            self.register_buffer("cos", torch.tensor(cos), persistent=False)
+            self.register_buffer("sin", torch.tensor(sin), persistent=False)
+            for p in self.parameters():
+                if p.dim() > 1:
+                    nn.init.normal_(p, std=0.02)
+
+        def forward(self, idx):
+            t = idx.shape[1]
+            cos, sin = self.cos[:t], self.sin[:t]
+            x = self.drop(self.tok(idx))
+            for blk in self.blocks:
+                x = blk(x, cos, sin)
+            return rms(x, self.ln_f) @ self.tok.weight.T  # the output layer shares the embeddings
+
+    return Llama()
+
+
+def _weight_names(n_layer: int, arch: str = "gpt") -> list[tuple[str, str, bool]]:
+    """(PyTorch name, TinyTransformer name, transposed?) for every weight. Linear layers are stored transposed."""
+    if arch == "llama":
+        names = [("tok.weight", "tok_emb", False), ("ln_f", "ln_f.g", False)]
+        layer = [("ln1", "ln1.g", False), ("wq.weight", "attn.wq", True), ("wk.weight", "attn.wk", True),
+                 ("wv.weight", "attn.wv", True), ("proj.weight", "attn.proj.w", True), ("ln2", "ln2.g", False),
+                 ("gate.weight", "mlp.gate.w", True), ("up.weight", "mlp.up.w", True),
+                 ("down.weight", "mlp.down.w", True)]
+    else:
+        names = [("tok.weight", "tok_emb", False), ("pos.weight", "pos_emb", False),
+                 ("ln_f.weight", "ln_f.g", False), ("ln_f.bias", "ln_f.b", False)]
+        layer = [("ln1.weight", "ln1.g", False), ("ln1.bias", "ln1.b", False), ("attn.weight", "attn.w", True),
+                 ("attn.bias", "attn.b", False), ("proj.weight", "attn.proj.w", True),
+                 ("proj.bias", "attn.proj.b", False), ("ln2.weight", "ln2.g", False), ("ln2.bias", "ln2.b", False),
+                 ("fc.weight", "mlp.fc.w", True), ("fc.bias", "mlp.fc.b", False),
+                 ("fc_proj.weight", "mlp.proj.w", True), ("fc_proj.bias", "mlp.proj.b", False)]
+    for l in range(n_layer):
+        names += [(f"blocks.{l}.{a}", f"h{l}.{b}", t) for a, b, t in layer]
+    return names
+
+
+def to_numpy(model, n_layer: int, arch: str = "gpt") -> dict:
     """PyTorch weights -> the names TinyTransformer uses (Linear weights transposed)."""
     sd = {k: v.detach().float().cpu().numpy() for k, v in model.state_dict().items()}
-    w = {"tok_emb": sd["tok.weight"], "pos_emb": sd["pos.weight"],
-         "ln_f.g": sd["ln_f.weight"], "ln_f.b": sd["ln_f.bias"]}
-    for l in range(n_layer):
-        p = f"blocks.{l}."
-        w.update({f"h{l}.ln1.g": sd[p + "ln1.weight"], f"h{l}.ln1.b": sd[p + "ln1.bias"],
-                  f"h{l}.attn.w": sd[p + "attn.weight"].T, f"h{l}.attn.b": sd[p + "attn.bias"],
-                  f"h{l}.attn.proj.w": sd[p + "proj.weight"].T, f"h{l}.attn.proj.b": sd[p + "proj.bias"],
-                  f"h{l}.ln2.g": sd[p + "ln2.weight"], f"h{l}.ln2.b": sd[p + "ln2.bias"],
-                  f"h{l}.mlp.fc.w": sd[p + "fc.weight"].T, f"h{l}.mlp.fc.b": sd[p + "fc.bias"],
-                  f"h{l}.mlp.proj.w": sd[p + "fc_proj.weight"].T, f"h{l}.mlp.proj.b": sd[p + "fc_proj.bias"]})
-    return w
+    return {ours: sd[theirs].T if t else sd[theirs] for theirs, ours, t in _weight_names(n_layer, arch)}
 
 
-def from_numpy(torch, model, weights: dict, n_layer: int) -> None:
+def from_numpy(torch, model, weights: dict, n_layer: int, arch: str = "gpt") -> None:
     """Load a saved writer back into PyTorch (to keep training it)."""
-    sd = {"tok.weight": weights["tok_emb"], "pos.weight": weights["pos_emb"],
-          "ln_f.weight": weights["ln_f.g"], "ln_f.bias": weights["ln_f.b"]}
-    for l in range(n_layer):
-        p = f"blocks.{l}."
-        sd.update({p + "ln1.weight": weights[f"h{l}.ln1.g"], p + "ln1.bias": weights[f"h{l}.ln1.b"],
-                   p + "attn.weight": weights[f"h{l}.attn.w"].T, p + "attn.bias": weights[f"h{l}.attn.b"],
-                   p + "proj.weight": weights[f"h{l}.attn.proj.w"].T, p + "proj.bias": weights[f"h{l}.attn.proj.b"],
-                   p + "ln2.weight": weights[f"h{l}.ln2.g"], p + "ln2.bias": weights[f"h{l}.ln2.b"],
-                   p + "fc.weight": weights[f"h{l}.mlp.fc.w"].T, p + "fc.bias": weights[f"h{l}.mlp.fc.b"],
-                   p + "fc_proj.weight": weights[f"h{l}.mlp.proj.w"].T,
-                   p + "fc_proj.bias": weights[f"h{l}.mlp.proj.b"]})
+    sd = {theirs: weights[ours].T if t else weights[ours] for theirs, ours, t in _weight_names(n_layer, arch)}
     model.load_state_dict({k: torch.tensor(np.ascontiguousarray(v)) for k, v in sd.items()})
 
 
@@ -291,6 +358,9 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
                     help="small models learn to copy from the evidence much sooner at 1e-3")
     ap.add_argument("--lm-mix", type=float, default=0.3, help="share of language practice")
     ap.add_argument("--resume", help="a writer .npz to keep training")
+    ap.add_argument("--arch", choices=("gpt", "llama"),
+                    help="gpt (default): the original design. llama: the design of today's small open models "
+                         "(rotary positions, RMSNorm, SwiGLU, grouped-query attention). A resumed writer keeps its own")
     ap.add_argument("--tokens", choices=("bpe", "char"), default="bpe",
                     help="bpe: word pieces like GPT (default); char: one character per token")
     ap.add_argument("--vocab", type=int, default=2048, help="BPE vocabulary size")
@@ -319,6 +389,9 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
     if old:
         tokenizer, cfg = old.tokenizer, dict(old.cfg)
         n_layer, n_head, d, block = cfg["n_layer"], cfg["n_head"], cfg["d_model"], cfg["block_size"]
+        if args.arch and args.arch != old.arch:
+            raise SystemExit(f"{args.resume} is a {old.arch} writer, so it can't continue as {args.arch}. "
+                             "Train a new one (leave out --resume) to change the design.")
     else:
         n_layer, n_head, d, block = SIZES[args.size]
         texts = corpus + [t for e in examples for t in [e["question"], e["answer"], *e["evidence"]]]
@@ -326,6 +399,9 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
                      else CharTokenizer.build(texts))
         cfg = {"n_layer": n_layer, "n_head": n_head, "d_model": d, "block_size": block,
                "vocab_size": len(tokenizer)}
+        if args.arch == "llama":
+            cfg.update(arch="llama", n_kv_head=KV_HEADS[args.size], ffn=ffn_size(d), rope_theta=10000.0)
+    arch = cfg.get("arch", "gpt")
 
     rng.shuffle(examples)
     n_held = min(max(1, len(examples) // 10), 200) if len(examples) >= 10 else 0
@@ -333,10 +409,12 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
     print(f"Training on {device}: {len(train)} examples (+{n_held} held out), "
           f"{len(corpus)} lines of text, {len(tokenizer)} {tokenizer.kind} tokens.")
 
-    model = _torch_model(torch, len(tokenizer), block, d, n_layer, n_head, dropout=0.1).to(device)
+    model = _torch_model(torch, len(tokenizer), block, d, n_layer, n_head, dropout=0.1, arch=arch,
+                         n_kv_head=cfg.get("n_kv_head"), rope_theta=cfg.get("rope_theta", 10000.0)).to(device)
     if old:
-        from_numpy(torch, model, old.w, n_layer)
-    print(f"Model: {n_layer} layers x {d} dims ({sum(p.numel() for p in model.parameters()):,} parameters)")
+        from_numpy(torch, model, old.w, n_layer, arch)
+    print(f"Model ({arch}): {n_layer} layers x {d} dims "
+          f"({sum(p.numel() for p in model.parameters()):,} parameters)")
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1)
     use_amp = device == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
@@ -368,7 +446,7 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
             print(f"step {step}/{args.steps}  loss {avg:.3f}  ({time.time() - start:.0f}s)", flush=True)
 
     model.eval()
-    weights = to_numpy(model, n_layer)
+    weights = to_numpy(model, n_layer, arch)
     meta = dict(old.meta) if old else {}
     meta.update({"trained_steps": meta.get("trained_steps", 0) + args.steps,
                  "examples": len(train), "final_loss": round(avg or 0.0, 4),

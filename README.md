@@ -281,10 +281,22 @@ question -> memory, facts, reasoning, study -> evidence -> [ transformer writes 
   for "whales are not fish"); a yes/no answer says the same yes or no as the template; and nothing
   important is left out. `/why` says which writer worded the answer, or why a draft was rejected.
   This is a guard against the failures I found while testing, not a proof of correctness.
-- **The model** (`transformer.py`): token and position embeddings, then layers of
-  masked multi-head self-attention and a feed-forward network, each with layer
-  norm and a residual connection, then a softmax over the vocabulary. It writes one
-  token at a time and caches past keys and values so each new token is cheap.
+- **The model** (`transformer.py`): token embeddings, then layers of masked self-attention and a
+  feed-forward network, each with a normalisation and a residual connection, then a softmax over the
+  vocabulary. It writes one token at a time and caches past keys and values so each new token is cheap.
+  There are two designs, chosen with `train_writer --arch`:
+
+  | | `--arch gpt` (default) | `--arch llama` |
+  |---|---|---|
+  | Like | GPT-2 (2019) | today's small open models (SmolLM2, Qwen3) |
+  | Word positions | a learned table | rotary positions (RoPE) |
+  | Normalisation | LayerNorm | RMSNorm |
+  | Feed-forward | GELU | gated SwiGLU |
+  | Attention | every head has its own keys and values | heads share them (grouped-query), a smaller cache |
+  | Biases | yes | none |
+
+  A writer keeps its design when you `--resume` it, and writers trained before this option are `gpt`.
+  The design alone doesn't make it a large language model: size and training data matter far more.
 
 **Train it on Kaggle (gradually):**
 

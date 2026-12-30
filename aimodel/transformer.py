@@ -4,7 +4,7 @@ It is trained on Kaggle with PyTorch (see `train_writer.py`); the weights are
 saved to an .npz file, and this module runs them on any device that has numpy
 (a phone included). Nothing is sent anywhere.
 
-How it works (a decoder-only transformer, like GPT, just very small):
+How it works (a decoder-only transformer, like GPT and Llama, just very small):
 
 1. Each character becomes a vector (token embedding) plus a vector for its
    position in the text (position embedding).
@@ -13,6 +13,14 @@ How it works (a decoder-only transformer, like GPT, just very small):
    feed-forward network. Layer norms and residual connections keep it stable.
 3. The last layer's output is turned into a score for every possible next
    character; the model writes by repeatedly picking the most likely one.
+
+There are two designs ("arch" in the saved config):
+
+* gpt    (the original, and what older writer.npz files use): learned position vectors, LayerNorm, a GELU
+         feed-forward network, and every attention head with its own keys and values.
+* llama  (what today's small open models such as SmolLM2 and Qwen3 use): rotary positions (RoPE) instead of a
+         position table, RMSNorm, a gated SwiGLU feed-forward network, no biases, and grouped-query attention,
+         where several heads share one set of keys and values so the cache kept while writing is smaller.
 
 The text it sees is:  <q> question <e> evidence <a> answer <end>
 so it learns to write an answer from the evidence it is given. Text is split
@@ -191,6 +199,33 @@ def _gelu(x):
     return 0.5 * x * (1.0 + np.tanh(0.7978845608028654 * (x + 0.044715 * x ** 3)))
 
 
+def _rms_norm(x, g, eps: float = 1e-5):
+    return x / np.sqrt((x * x).mean(-1, keepdims=True) + eps) * g
+
+
+def _silu(x):
+    return x * 0.5 * (1.0 + np.tanh(0.5 * x))  # x * sigmoid(x), without overflow for large |x|
+
+
+def ffn_size(d: int) -> int:
+    """SwiGLU hidden size: 8/3 of the width (as many weights as GPT's 4x layer), rounded up to a multiple of 32."""
+    return -(-(8 * d // 3) // 32) * 32
+
+
+def rope_tables(head_dim: int, length: int, theta: float = 10000.0):
+    """cos and sin for rotary positions, shape (length, head_dim), in the "rotate half" layout Llama uses."""
+    inv = theta ** (-np.arange(0, head_dim, 2, dtype=np.float64) / head_dim)
+    angles = np.arange(length, dtype=np.float64)[:, None] * inv[None, :]
+    angles = np.concatenate([angles, angles], axis=-1)
+    return np.cos(angles).astype(np.float32), np.sin(angles).astype(np.float32)
+
+
+def _rotate(x, cos, sin):
+    """Turn each pair of numbers in a query or key by an angle that depends on its position."""
+    half = x.shape[-1] // 2
+    return x * cos + np.concatenate([-x[..., half:], x[..., :half]], axis=-1) * sin
+
+
 def _softmax(x, axis: int = -1):
     x = x - x.max(axis=axis, keepdims=True)
     e = np.exp(x)
@@ -205,63 +240,101 @@ class TinyTransformer:
         self.w = {k: np.asarray(v, dtype=np.float32) for k, v in weights.items()}
         self.tokenizer = tokenizer
         self.meta = meta or {}
+        self.arch = config.get("arch", "gpt")
+        if self.arch not in ("gpt", "llama"):
+            raise ValueError(f"unknown writer design {self.arch!r}: this copy of Aimodel may be too old for it")
         self.n_layer, self.n_head = config["n_layer"], config["n_head"]
         self.d = config["d_model"]
         self.block = config["block_size"]
         self.hd = self.d // self.n_head
+        self.n_kv = config.get("n_kv_head", self.n_head)  # heads that have their own keys and values
+        if self.n_head % self.n_kv:
+            raise ValueError("n_head must be a multiple of n_kv_head")
+        if self.arch == "llama":
+            self.cos, self.sin = rope_tables(self.hd, self.block, config.get("rope_theta", 10000.0))
 
     @property
     def n_params(self) -> int:
         return int(sum(v.size for k, v in self.w.items()))
 
     # ------------------------------------------------------------- one layer
-    def _qkv(self, l: int, h: np.ndarray):
-        qkv = h @ self.w[f"h{l}.attn.w"] + self.w[f"h{l}.attn.b"]
-        q, k, v = np.split(qkv, 3, axis=-1)
-        shape = q.shape[:-1] + (self.n_head, self.hd)
-        return q.reshape(shape), k.reshape(shape), v.reshape(shape)
+    def _norm(self, x: np.ndarray, name: str) -> np.ndarray:
+        if self.arch == "llama":
+            return _rms_norm(x, self.w[name + ".g"])
+        return _layer_norm(x, self.w[name + ".g"], self.w[name + ".b"])
+
+    def _qkv(self, l: int, h: np.ndarray, pos: np.ndarray | int):
+        """Queries (..., n_head, hd), keys and values (..., n_kv, hd), with rotary positions for llama."""
+        lead = h.shape[:-1]
+        if self.arch == "gpt":
+            qkv = h @ self.w[f"h{l}.attn.w"] + self.w[f"h{l}.attn.b"]
+            q, k, v = (z.reshape(lead + (self.n_head, self.hd)) for z in np.split(qkv, 3, axis=-1))
+            return q, k, v
+        q = (h @ self.w[f"h{l}.attn.wq"]).reshape(lead + (self.n_head, self.hd))
+        k = (h @ self.w[f"h{l}.attn.wk"]).reshape(lead + (self.n_kv, self.hd))
+        v = (h @ self.w[f"h{l}.attn.wv"]).reshape(lead + (self.n_kv, self.hd))
+        cos, sin = self.cos[pos], self.sin[pos]
+        if np.ndim(pos):  # (T, hd) -> (T, 1, hd), one row per position
+            cos, sin = cos[:, None, :], sin[:, None, :]
+        return _rotate(q, cos, sin), _rotate(k, cos, sin), v
+
+    def _proj(self, l: int, y: np.ndarray) -> np.ndarray:
+        out = y @ self.w[f"h{l}.attn.proj.w"]
+        return out if self.arch == "llama" else out + self.w[f"h{l}.attn.proj.b"]
 
     def _mlp(self, l: int, x: np.ndarray) -> np.ndarray:
-        h = _layer_norm(x, self.w[f"h{l}.ln2.g"], self.w[f"h{l}.ln2.b"])
+        h = self._norm(x, f"h{l}.ln2")
+        if self.arch == "llama":
+            h = _silu(h @ self.w[f"h{l}.mlp.gate.w"]) * (h @ self.w[f"h{l}.mlp.up.w"])
+            return x + h @ self.w[f"h{l}.mlp.down.w"]
         h = _gelu(h @ self.w[f"h{l}.mlp.fc.w"] + self.w[f"h{l}.mlp.fc.b"])
         return x + h @ self.w[f"h{l}.mlp.proj.w"] + self.w[f"h{l}.mlp.proj.b"]
 
+    def _embed(self, ids, positions) -> np.ndarray:
+        x = self.w["tok_emb"][ids]
+        return x if self.arch == "llama" else x + self.w["pos_emb"][positions]
+
     def _logits(self, x: np.ndarray) -> np.ndarray:
-        return _layer_norm(x, self.w["ln_f.g"], self.w["ln_f.b"]) @ self.w["tok_emb"].T
+        return self._norm(x, "ln_f") @ self.w["tok_emb"].T
 
     # --------------------------------------------------- whole text at once
     def forward(self, ids: list[int], cache: list | None = None) -> np.ndarray:
-        """Next-character scores at every position (T, vocab). Fills `cache` if given."""
+        """Next-token scores at every position (T, vocab). Fills `cache` if given."""
         ids = list(ids)[: self.block]
         t = len(ids)
-        x = self.w["tok_emb"][ids] + self.w["pos_emb"][:t]
+        pos = np.arange(t)
+        x = self._embed(ids, pos)
         mask = np.triu(np.full((t, t), -np.inf, dtype=np.float32), k=1)
+        group = self.n_head // self.n_kv
         for l in range(self.n_layer):
-            h = _layer_norm(x, self.w[f"h{l}.ln1.g"], self.w[f"h{l}.ln1.b"])
-            q, k, v = (z.transpose(1, 0, 2) for z in self._qkv(l, h))  # (H, T, hd)
-            att = q @ k.transpose(0, 2, 1) / np.sqrt(self.hd) + mask
-            y = (_softmax(att) @ v).transpose(1, 0, 2).reshape(t, self.d)
-            x = x + y @ self.w[f"h{l}.attn.proj.w"] + self.w[f"h{l}.attn.proj.b"]
+            h = self._norm(x, f"h{l}.ln1")
+            q, k, v = (z.transpose(1, 0, 2) for z in self._qkv(l, h, pos))  # (heads, T, hd)
+            kk, vv = (np.repeat(z, group, axis=0) for z in (k, v)) if group > 1 else (k, v)
+            att = q @ kk.transpose(0, 2, 1) / np.sqrt(self.hd) + mask
+            y = (_softmax(att) @ vv).transpose(1, 0, 2).reshape(t, self.d)
+            x = x + self._proj(l, y)
             x = self._mlp(l, x)
-            if cache is not None:  # keys/values kept for writing the next characters
-                kc = np.zeros((self.n_head, self.block, self.hd), np.float32)
+            if cache is not None:  # keys/values kept for writing the next tokens
+                kc = np.zeros((self.n_kv, self.block, self.hd), np.float32)
                 vc = np.zeros_like(kc)
                 kc[:, :t], vc[:, :t] = k, v
                 cache.append([kc, vc])
         return self._logits(x)
 
-    # ------------------------------------------------ one new character
+    # ------------------------------------------------ one new token
     def _step(self, token: int, pos: int, cache: list) -> np.ndarray:
-        """Scores for the next character, reusing the keys/values already computed."""
-        x = self.w["tok_emb"][token] + self.w["pos_emb"][pos]
+        """Scores for the next token, reusing the keys/values already computed."""
+        x = self._embed(token, pos)
+        group = self.n_head // self.n_kv
         for l in range(self.n_layer):
-            h = _layer_norm(x, self.w[f"h{l}.ln1.g"], self.w[f"h{l}.ln1.b"])
-            q, k, v = self._qkv(l, h)                        # (H, hd)
+            h = self._norm(x, f"h{l}.ln1")
+            q, k, v = self._qkv(l, h, pos)                  # q (n_head, hd); k, v (n_kv, hd)
             kc, vc = cache[l]
             kc[:, pos], vc[:, pos] = k, v
-            att = _softmax((kc[:, : pos + 1] @ q[:, :, None])[:, :, 0] / np.sqrt(self.hd))
-            y = (att[:, None, :] @ vc[:, : pos + 1])[:, 0, :].reshape(self.d)
-            x = x + y @ self.w[f"h{l}.attn.proj.w"] + self.w[f"h{l}.attn.proj.b"]
+            q = q.reshape(self.n_kv, group, self.hd)          # the heads that share each key/value head
+            att = _softmax(np.einsum("kgd,ktd->kgt", q, kc[:, : pos + 1]) / np.sqrt(self.hd))
+            y = np.einsum("kgt,ktd->kgd", att, vc[:, : pos + 1]).reshape(self.d)
+            x = x + self._proj(l, y)
             x = self._mlp(l, x)
         return self._logits(x)
 
@@ -315,20 +388,32 @@ class TinyTransformer:
 
     @classmethod
     def random(cls, tokenizer: _Tokenizer, n_layer: int = 2, n_head: int = 2,
-               d_model: int = 32, block_size: int = 128, seed: int = 0) -> "TinyTransformer":
+               d_model: int = 32, block_size: int = 128, seed: int = 0, arch: str = "gpt",
+               n_kv_head: int | None = None) -> "TinyTransformer":
         """An untrained model (for tests): same shapes as a trained one."""
         rng = np.random.default_rng(seed)
         d, v = d_model, len(tokenizer)
         r = lambda *s: rng.normal(0, 0.02, s).astype(np.float32)
-        w = {"tok_emb": r(v, d), "pos_emb": r(block_size, d),
-             "ln_f.g": np.ones(d, np.float32), "ln_f.b": np.zeros(d, np.float32)}
-        for l in range(n_layer):
-            w.update({f"h{l}.ln1.g": np.ones(d, np.float32), f"h{l}.ln1.b": np.zeros(d, np.float32),
-                      f"h{l}.attn.w": r(d, 3 * d), f"h{l}.attn.b": r(3 * d),
-                      f"h{l}.attn.proj.w": r(d, d), f"h{l}.attn.proj.b": r(d),
-                      f"h{l}.ln2.g": np.ones(d, np.float32), f"h{l}.ln2.b": np.zeros(d, np.float32),
-                      f"h{l}.mlp.fc.w": r(d, 4 * d), f"h{l}.mlp.fc.b": r(4 * d),
-                      f"h{l}.mlp.proj.w": r(4 * d, d), f"h{l}.mlp.proj.b": r(d)})
+        ones = lambda n: np.ones(n, np.float32)
         cfg = {"n_layer": n_layer, "n_head": n_head, "d_model": d, "block_size": block_size,
                "vocab_size": v}
+        if arch == "llama":
+            kv = n_kv_head or n_head
+            hd, f = d // n_head, ffn_size(d)
+            cfg.update(arch="llama", n_kv_head=kv, ffn=f, rope_theta=10000.0)
+            w = {"tok_emb": r(v, d), "ln_f.g": ones(d)}
+            for l in range(n_layer):
+                w.update({f"h{l}.ln1.g": ones(d), f"h{l}.attn.wq": r(d, d), f"h{l}.attn.wk": r(d, kv * hd),
+                          f"h{l}.attn.wv": r(d, kv * hd), f"h{l}.attn.proj.w": r(d, d), f"h{l}.ln2.g": ones(d),
+                          f"h{l}.mlp.gate.w": r(d, f), f"h{l}.mlp.up.w": r(d, f), f"h{l}.mlp.down.w": r(f, d)})
+            return cls(cfg, w, tokenizer)
+        w = {"tok_emb": r(v, d), "pos_emb": r(block_size, d),
+             "ln_f.g": ones(d), "ln_f.b": np.zeros(d, np.float32)}
+        for l in range(n_layer):
+            w.update({f"h{l}.ln1.g": ones(d), f"h{l}.ln1.b": np.zeros(d, np.float32),
+                      f"h{l}.attn.w": r(d, 3 * d), f"h{l}.attn.b": r(3 * d),
+                      f"h{l}.attn.proj.w": r(d, d), f"h{l}.attn.proj.b": r(d),
+                      f"h{l}.ln2.g": ones(d), f"h{l}.ln2.b": np.zeros(d, np.float32),
+                      f"h{l}.mlp.fc.w": r(d, 4 * d), f"h{l}.mlp.fc.b": r(4 * d),
+                      f"h{l}.mlp.proj.w": r(4 * d, d), f"h{l}.mlp.proj.b": r(d)})
         return cls(cfg, w, tokenizer)
