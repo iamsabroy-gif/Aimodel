@@ -44,6 +44,11 @@ class TestFollowUps(unittest.TestCase):
         self.assertEqual(self.m.last_trace[0]["kind"], "context")
         self.assertIn("Marie Curie", self.m.last_trace[0]["text"])
 
+    def test_short_follow_up_switches_from_place_to_time(self):
+        self.ask("Where was Marie Curie born?")
+        self.assertIn("1867", self.ask("And when?"))
+        self.assertIn("Warsaw", self.ask("And where?"))
+
     def test_it_means_the_thing_and_what_about_asks_again(self):
         self.ask("What is Mars?")
         self.assertIn("37 minutes", self.ask("How long is its day?"))
@@ -91,7 +96,40 @@ class TestCompare(unittest.TestCase):
         self.assertFalse(any("Jupiter" in f["text"] for f in self.m.facts))
 
 
+class TestRateComparisons(unittest.TestCase):
+    def test_direction_and_evidence(self):
+        m = model(("The north pipe carries an average of about 1,200 litres of water per minute. "
+                   "The south pipe carries an average of about 850 litres of water per minute.", "pipes.txt"))
+        reply, _ = m.respond("Does the north pipe carry more water than the south pipe?", learn=False)
+        self.assertTrue(reply.startswith("Yes."))
+        self.assertIn("1,200", reply)
+        self.assertIn("850", reply)
+        self.assertTrue(m.respond("Does the north pipe carry less water than the south pipe?",
+                                  learn=False)[0].startswith("No."))
+
+    def test_ambiguous_rates_do_not_imply_no(self):
+        for extra in ("", "Beta pumps 12 litres of oil per hour.", "Beta pumps 12 gallons of oil per day.",
+                      "Beta uses 12 litres of oil per day.", "Beta pumps 10 litres of oil per day.",
+                      "Beta pumps 12 litres of oil per day. Beta pumps 8 litres of oil per day."):
+            with self.subTest(extra=extra):
+                m = model(("Alpha pumps 10 litres of oil per day. " + extra, "rates.txt"))
+                self.assertIsNone(m.respond("Does Alpha pump more oil than Beta?", learn=False)[0])
+
+
 class TestSummaries(unittest.TestCase):
+    def test_original_words_survive_subject_expansion_and_reload(self):
+        article = "Titan is a moon of Saturn. It has a thick atmosphere."
+        m = model((article, "Titan.txt"))
+        self.assertIn("Titan has", m.knowledge[1]["text"])
+        restored = LearningModel.from_dict(m.to_dict())
+        reply, _ = restored.respond("Summarise the article about Titan.", learn=False)
+        self.assertEqual(reply, article)
+        self.assertEqual(restored.last_trace[1]["text"], "It has a thick atmosphere.")
+
+    def test_new_subject_overrides_article_topic(self):
+        sentence = "Oil is lighter than the water around it, so it floats."
+        self.assertEqual(LearningModel._name_the_subject(sentence, "lake", "the lake"), sentence)
+
     def setUp(self):
         self.m = model((BEES, "Honeybee.txt"), (MARS, "Mars.txt"))
 

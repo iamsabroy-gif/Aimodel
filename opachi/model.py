@@ -57,7 +57,7 @@ from .study import GENERIC as _GENERIC, WEAK_WORDS, StudyMixin, bare as _bare
 from .text import STOPWORDS, TfidfIndex, keywords, looks_like_question, past_forms, split_sentences, tokenize
 from .documents import extract
 from .understand import (check_claim, common_question, family, in_common, members, members_question,
-                         understand)
+                         understand, use_common_words)
 from .vectors import PretrainedVectors
 from .writer import WriterMixin
 from .everyday import EverydayMixin
@@ -228,6 +228,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         self._df_cache = (0, Counter())
         self._topic_cache = (-1, {})
         self.last_match: int | None = None
+        self._context = {}
         self.last_query: str | None = None
         self.last_reply: str | None = None
         self.last_source: str | None = None  # "memory" | "knowledge" | "noted" | None
@@ -238,13 +239,19 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         self._calibrator = None  # a learned answer-or-decline rule: set by load_calibrator()
 
     # ------------------------------------------------------------------ memory
+    @staticmethod
+    def _prompt_key(text: str) -> str:
+        # Keep operators such as factorial (!) significant.
+        return " ".join(text.casefold().split()).rstrip(" ?.")
+
     def learn(self, prompt: str, response: str) -> None:
         """Teach the model to reply to `prompt` with `response`."""
         prompt, response = prompt.strip(), response.strip()
         if not prompt or not response:
             raise ValueError("prompt and response must be non-empty")
+        key = self._prompt_key(prompt)
         for mem in self.memories:
-            if mem["prompt"].lower() == prompt.lower() and mem["response"] == response:
+            if self._prompt_key(mem["prompt"]) == key and mem["response"] == response:
                 mem["weight"] += 0.5  # taught again: reinforce
                 break
         else:
@@ -264,8 +271,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         if not self.memories:
             return []
         # Match on meaningful words only: otherwise "what is ..." matches every question.
-        prompts = [keywords(m["prompt"]) or tokenize(m["prompt"]) for m in self.memories]
-        query = keywords(text) or tokenize(text)
+        def terms(prompt):
+            return keywords(use_common_words(prompt)) or tokenize(prompt)
+        prompts = [terms(m["prompt"]) for m in self.memories]
+        query = terms(text)
         tfidf = np.array(TfidfIndex(prompts).scores(query))
         vecs = self.neural.sentence_vectors(prompts + [query])
         meaning = (vecs[:-1] @ vecs[-1]) * self.neural.maturity
@@ -274,16 +283,40 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             meaning = np.maximum(meaning, pre[:-1] @ pre[-1])
         sims = self._similarity(tfidf, meaning)
         trust = [0.5 + 0.5 * math.tanh(m["weight"]) for m in self.memories]
-        scored = [(float(s * w), i) for i, (s, w) in enumerate(zip(sims, trust))]
+        # Similar vocabulary alone cannot transfer a fact to a different subject,
+        # reverse a negative, or turn a place into a date.
+        names = {w for name in self._named(text) for w in terms(name)}
+
+        def intent(prompt):
+            words = tokenize(prompt)
+            kind = words[0] if words and words[0] in ("when", "where", "who", "why") else None
+            negative = any(w in ("no", "not", "never", "cannot") or w.endswith("n't") for w in words)
+            return kind, negative
+        kind, negative = intent(text)
+        scored = []
+        for i, (sim, weight) in enumerate(zip(sims, trust)):
+            prompt = self.memories[i]["prompt"]
+            other_kind, other_negative = intent(prompt)
+            if (negative != other_negative or (kind and other_kind and kind != other_kind)
+                    or (names and not names.issubset(prompts[i]))):
+                continue
+            scored.append((float(sim * weight), i))
         scored.sort(reverse=True)
         return scored
 
-    def _taught_exactly(self, text: str) -> int | None:
-        """The trusted memory whose prompt is this very text (ignoring case, spaces and final punctuation)."""
-        def plain(s: str) -> str:
-            return " ".join(s.lower().split()).rstrip("?.! ")
-        same = [i for i, m in enumerate(self.memories) if m["weight"] > 0 and plain(m["prompt"]) == plain(text)]
-        return max(same, key=lambda i: (self.memories[i]["weight"], i)) if same else None
+    def _exact_memory(self, text: str) -> tuple[float, int] | None:
+        """Prefer a trusted exact match. Competing answers reduce confidence."""
+        key = self._prompt_key(text)
+        same = [i for i, m in enumerate(self.memories)
+                if m["weight"] > 0 and self._prompt_key(m["prompt"]) == key]
+        if not same:
+            return None
+        index = max(same, key=lambda i: (self.memories[i]["weight"], i))
+        selected = self.memories[index]
+        rivals = sum(self.memories[i]["weight"] for i in same
+                     if self.memories[i]["response"] != selected["response"])
+        trust = 0.5 + 0.5 * math.tanh(selected["weight"])
+        return trust * selected["weight"] / (selected["weight"] + rivals), index
 
     def respond(self, text: str, use_web: bool = False, notify=None,
                 learn: bool = True) -> tuple[str | None, float]:
@@ -305,12 +338,14 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         context_note = None
         if looks_like_question(text):
             text, context_note = self.follow_up(text)
+            self.last_query = text  # feedback must remember the subject, not a bare pronoun
         request = self.everyday_kind(text)  # "Summarise ...", "Compare A and B", "Explain X"
 
-        ranked = self.rank(text)
+        exact = self._exact_memory(text)
+        ranked = [exact] if exact else self.rank(text)
         best = ranked[0][0] if ranked else 0.0
         # Greetings ("Hi, how are you?"). Replies you taught me always win over built-in ones.
-        talk = None if (ranked and best >= self.threshold) else self._small_talk(text)
+        talk = None if exact or (ranked and best >= self.threshold) else self._small_talk(text)
         if talk and talk["rest"]:  # "Hi, what is Rex?": greet, then answer the rest
             reply, confidence = self.respond(talk["rest"], use_web=use_web, notify=notify, learn=learn)
             if reply is not None:
@@ -318,11 +353,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                 return self.last_reply, confidence
             talk = None  # more than a greeting that I can't answer: handle the whole message
         # Sums are calculated, never guessed - unless you taught me an answer to exactly this ("what is 9/11?").
-        calc = mathsolver.solve(text) or solve_story(text) or convert_units(text)
-        if calc is not None and (taught := self._taught_exactly(text)) is not None:
-            calc = None
-            ranked = [r for r in ranked if r[1] == taught]
-            best = max(ranked[0][0], self.threshold)
+        calc = None if exact else (mathsolver.solve(text) or solve_story(text) or convert_units(text))
         if calc is not None:
             self.last_reply = calc["error"] if "error" in calc else (
                 f"The answer is {calc['answer']}.  (steps: {'; '.join(calc['steps'])})" if calc.get("story") else (
@@ -331,7 +362,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             self.last_source, best = "calculation", 1.0
             self.last_trace = [{"kind": "calculation", "text": step, "source": "my calculator"}
                                for step in calc["steps"]]
-        elif ranked and best >= self.threshold:
+        elif ranked and (exact or best >= self.threshold):
             idx = ranked[0][1]
             mem = self.memories[idx]
             self.last_match, self.last_source = idx, "memory"
@@ -387,8 +418,8 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                     self.last_reply, self.last_trace = reply, trace
                 else:
                     self.last_reply, self.last_trace = self._write(text, reply, trace, learn)
-                self.last_source = "knowledge"
-                if learn:
+                self.last_source = "knowledge" if best > 0 else "conflict"
+                if learn and best > 0:
                     self._mark_used(self.last_trace)
                     self._close_gap(text)
             elif learn:
@@ -400,7 +431,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             self.remember_context(text, self.last_reply)
         if learn:
             self.neural.train([tokenize(text)], epochs=1)
-        return self.last_reply, best
+        return self.last_reply, best if self.last_reply is not None else 0.0
 
     def feedback(self, good: bool) -> bool:
         """Reward or penalise the last response. Returns False if nothing to rate."""
@@ -423,7 +454,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             self._rate_last(good)    # and remember the rating to train the writer
             if good:  # a good researched answer becomes a trusted memory
                 self.learn(self.last_query, self.last_reply)
-                self.last_match, self.last_source = len(self.memories) - 1, "memory"
+                self.last_match = next(i for i, m in enumerate(self.memories)
+                                       if self._prompt_key(m["prompt"]) == self._prompt_key(self.last_query)
+                                       and m["response"] == self.last_reply)
+                self.last_source = "memory"
             return True
         return False
 
@@ -455,17 +489,21 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         fresh, parsed, promote, last_subject = [], {}, [], topic
         about, person_name = topic, None
         if topic is None:
-            first = next(iter(split_sentences(text, min_words=3)), "")
+            opening = iter(split_sentences(text, min_words=3))
+            first, second = next(opening, ""), next(opening, "")
             lead = re.match(r"^(?:(?:The|A|An)\s+)?((?:[\w'-]+\s+){0,3}?[\w'-]+?)\s*(?:\(|\b(?:is|are|was|were)\b)", first)
             if lead and lead.group(1).split()[0].lower() in _NOT_A_SUBJECT:
                 lead = None  # "To plant a seed is easy" / "In 1889 it was..." name nothing
             last_subject = lead.group(1) if lead and len(lead.group(1).split()) <= 4 else None
-            if _PERSON.search(first):  # a biography: "he/she" can be named too
+            if last_subject and re.match(r"^(?:He|She) was born\b", second):
+                person_name = last_subject
+            elif _PERSON.search(first):  # a biography: "he/she" can be named too
                 person_name = (os.path.splitext(os.path.basename(source))[0].replace("_", " ")
                                if not source.startswith("http") else None) or last_subject
             article = re.match(r"^(The|A|An)\s", first)
             about = (f"{article.group(1)} {last_subject}" if article and last_subject else last_subject)
         for pos, s in enumerate(split_sentences(text, min_words=2 if source == "you said" else 3)):
+            original = s
             s = self._name_the_subject(s, last_subject, about if pos and source != "you said" else None,
                                        person_name if pos and source != "you said" else None)
             hint = last_subject
@@ -481,6 +519,8 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                     self.reinforce(known, 0.1)
                 continue
             entry = {"text": s, "source": source, "pos": pos}
+            if original != s:
+                entry["original"] = original
             if hint:
                 entry["hint"] = hint
             fresh.append(entry)
@@ -535,6 +575,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                 return f"{name}{chr(39) if name.endswith('s') else chr(39) + 's'} " + sentence.split(" ", 1)[1]
             if re.match(r"^(It|They)\s", sentence):
                 return f"{name} " + sentence.split(" ", 1)[1]
+        # A new explicit subject takes precedence over the article topic.
+        # "Magma is lighter than the rock around it" refers to magma.
+        if re.match(r"^(?:[\w'-]+\s+){1,4}(?:is|are|was|were)\b", sentence, re.I):
+            return sentence
         same = bool(subject and about and subject.split()[-1].lower() == about.split()[-1].lower())
         fronted = bool(re.search(r",\s+(it|they)\b", sentence, re.I))  # "At 7,088 km long, it is..."
         if about and len(about.split()) <= 4 and (same or fronted) and not _speaks_as_i(sentence):
@@ -667,6 +711,9 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
 
     def _expand(self, word: str) -> set[str]:
         """The word plus words that mean nearly the same (from the networks)."""
+        if len(self.neural) >= 5000 and getattr(self, "_expanded_version", None) != self.neural.version:
+            self._expand_cache.clear()
+            self._expanded_version = self.neural.version
         if word not in self._expand_cache:
             out = {stem(word)} | {stem(w) for w in family(word)}
             if len(family(word)) > 1:  # a word with stand-ins: "die" also means "died", "dies"
@@ -919,11 +966,18 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             a, b = rsn.head(subj), rsn.head(obj)
             if not a or not b or a == b:
                 continue
-            for f in self.facts:
-                if f["neg"] and rsn.head(f["subj"]) == a and rsn.head(f["obj"]) == b:
-                    return (f"No. {rsn.state(f)}", 0.9,
-                            [{"kind": "fact", "text": rsn.state(f), "source": f["source"],
-                              "sentence": f["text"]}])
+            direct = [f for f in self.facts if f["rel"] in ("be", "be called")
+                      and rsn.head(f["subj"]) == a and rsn.head(f["obj"]) == b]
+            denied = next((f for f in direct if f["neg"]), None)
+            if denied:
+                affirmed = next((f for f in direct if not f["neg"]), None)
+                if affirmed:
+                    steps = [{"kind": "fact", "text": f["text"], "source": f["source"],
+                              "sentence": f["text"], "quoted": True} for f in (affirmed, denied)]
+                    return "My sources disagree. " + " ".join(t["text"] for t in steps), 0.0, steps
+                return (f"No. {rsn.state(denied)}", 0.9,
+                        [{"kind": "fact", "text": rsn.state(denied), "source": denied["source"],
+                          "sentence": denied["text"]}])
             path = rsn.isa_chain(self.facts, a, b)
             if path:
                 links = [rsn.state(f).rstrip(".") for f in path]
@@ -953,10 +1007,20 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         described = links.rewrite(text)  # "the school with 620 students" -> "Oak School"
         if described and described != text and not _depth:
             return self.explain(described, _depth=1)
+        proportion = self.proportion_question(text)
+        if proportion:
+            return self.proportion_answer(proportion)
+        # An unproved comparison must not fall through to a closed-world "no".
+        rate = Quantities.rate_question(text)
+        if rate:
+            result = self._quantities().compare_rates(rate)
+            return (result[0], 0.9, result[1]) if result else None
         worked = self._quantities().answer(text) or links.answer(text)  # compared, counted, chained
         if worked:
             reply, steps = worked
             return reply, 0.9, steps
+        if links.is_comparison(text):
+            return None  # missing or conflicting paths do not imply a negative answer
         text = self.understand_question(text)
         kind = rsn.question_kind(text)
         asked = members_question(text)

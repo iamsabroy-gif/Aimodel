@@ -47,7 +47,9 @@ class WordEmbeddings:
         self.counts = np.zeros(0)
         self.w_in = np.zeros((0, dim), dtype=np.float32)   # the word vectors
         self.w_out = np.zeros((0, dim), dtype=np.float32)  # context vectors
-        self.version = 0  # bumped after every training run
+        self.version = 0
+        self._saved = None
+        self._sentence_stats = None
         self._rng = np.random.default_rng(seed)
 
     def __len__(self) -> int:
@@ -95,9 +97,14 @@ class WordEmbeddings:
         inputs so that a few sentences still get enough practice to learn from.
         """
         sentences = [s for s in sentences if s]
+        if not sentences:
+            return None
+        # Even a single token changes counts without producing training pairs.
+        self.version += 1
+        self._sentence_stats = None
         if new:
-            for s in sentences:
-                self._add_words(s)
+            # Grow the matrices once per corpus instead of once per sentence.
+            self._add_words([word for sentence in sentences for word in sentence])
         sentences = [np.array([self.vocab[t] for t in s if t in self.vocab]) for s in sentences]
         sentences = [s for s in sentences if len(s) >= 2]
         if not sentences:
@@ -137,7 +144,6 @@ class WordEmbeddings:
                 total_loss -= float(np.log(prob[:, 0] + eps).sum()
                                     + np.log(1 - prob[:, 1:] + eps).sum())
                 total_pairs += len(c)
-        self.version += 1
         return total_loss / total_pairs if total_pairs else None
 
     # ----------------------------------------------------------------- using it
@@ -151,13 +157,16 @@ class WordEmbeddings:
         out = np.zeros((len(token_lists), self.dim), dtype=np.float32)
         if not self.words:
             return out
-        p = self.counts / self.counts.sum()
-        weight = 1e-3 / (1e-3 + p)  # rare words matter more (SIF weighting)
-        vecs = self._centered()
+        # Center only the requested rows. The mean and SIF weights are
+        # shared by all queries until the next training run.
+        if self._sentence_stats is None:
+            p = self.counts / self.counts.sum()
+            self._sentence_stats = self.w_in.mean(axis=0), 1e-3 / (1e-3 + p)
+        mean, weight = self._sentence_stats
         for i, toks in enumerate(token_lists):
             ids = [self.vocab[t] for t in toks if t in self.vocab]
             if ids:
-                out[i] = (weight[ids, None] * vecs[ids]).sum(0)
+                out[i] = (weight[ids, None] * (self.w_in[ids] - mean)).sum(0)
         norms = np.linalg.norm(out, axis=1, keepdims=True)
         return out / np.where(norms == 0, 1, norms)
 
@@ -172,22 +181,37 @@ class WordEmbeddings:
         return [(self.words[i], float(sims[i])) for i in best]
 
     # -------------------------------------------------------------- persistence
+    def _checkpoint(self, path: str):
+        # A backup, missing file or external replacement must still be written.
+        try:
+            stat = os.stat(path)
+        except FileNotFoundError:
+            return None
+        return (self.version, os.path.abspath(path), stat.st_dev, stat.st_ino,
+                stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
     def save(self, path: str) -> None:
+        if self._saved is not None and self._saved == self._checkpoint(path):
+            return
+        # Every chat trains the network. Store the arrays without deflating
+        # them on each turn. np.load reads both old and new NPZ files.
         tmp = path + ".tmp"
         with open(tmp, "wb") as f:
-            np.savez_compressed(f, w_in=self.w_in, w_out=self.w_out, counts=self.counts,
-                                words=np.array(self.words, dtype=str),
-                                params=np.array([self.dim, self.window, self.negatives]))
+            np.savez(f, w_in=self.w_in, w_out=self.w_out, counts=self.counts,
+                     words=np.array(self.words, dtype=str),
+                     params=np.array([self.dim, self.window, self.negatives]))
         os.replace(tmp, path)
+        self._saved = self._checkpoint(path)
 
     @classmethod
     def load(cls, path: str, seed: int = 0) -> "WordEmbeddings":
         if not os.path.exists(path):
             return cls(seed=seed)
-        data = np.load(path)
-        dim, window, negatives = (int(x) for x in data["params"])
-        emb = cls(dim=dim, window=window, negatives=negatives, seed=seed)
-        emb.words = [str(w) for w in data["words"]]
-        emb.vocab = {w: i for i, w in enumerate(emb.words)}
-        emb.w_in, emb.w_out, emb.counts = data["w_in"], data["w_out"], data["counts"]
+        with np.load(path) as data:
+            dim, window, negatives = (int(x) for x in data["params"])
+            emb = cls(dim=dim, window=window, negatives=negatives, seed=seed)
+            emb.words = [str(w) for w in data["words"]]
+            emb.vocab = {w: i for i, w in enumerate(emb.words)}
+            emb.w_in, emb.w_out, emb.counts = data["w_in"], data["w_out"], data["counts"]
+        emb._saved = emb._checkpoint(path)
         return emb

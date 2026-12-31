@@ -1,0 +1,14 @@
+[
+ ["lookup","What is Linden?",["coastal"],{}],
+ ["followup","When was it founded?",["1742"],{}],
+ ["followup","Who founded it?",["nora","finch"],{}],
+ ["followup","What about Vesper?",["otto","gray"],{}],
+ ["followup","What does it export?",["wool","tea"],{}],
+ ["followup","What about Linden?",["cotton","copper"],{}],
+ ["paraphrase","How many inhabitants does Vesper have?",["12","000"],{}],
+ ["lookup","What is Vesper?",["mountain"],{}],
+ ["followup","When was it founded?",["1823"],{}],
+ ["abstain","Who is the mayor of Linden?",null,{}],
+ ["abstain","What is the annual rainfall in Vesper?",null,{}],
+ ["abstain","When did Nora Finch die?",null,{}]
+]

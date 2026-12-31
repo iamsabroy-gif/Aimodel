@@ -146,6 +146,13 @@ def verdict(text: str) -> str | None:
 def repeats(text: str) -> bool:
     """A repeated phrase ("in Africa in Africa") or a repeated sentence."""
     toks = tokenize(text)
+    # A collapsed list or tautology can still use only evidence words.
+    # Only flag a repeated list item at the end of a clause. A chain may
+    # legitimately say "cats are mammals and mammals are animals".
+    for match in re.finditer(r"\b(\w+)\s+(?:(?:and|or)\s+\1(?=\s*(?:[.,;:!?]|$))|"
+                             r"(?:is|are|was|were)\s+\1\b)", text, re.I):
+        if match[1].lower() not in STOPWORDS:
+            return True
     for n in range(2, 5):
         if any(toks[i:i + n] == toks[i + n:i + 2 * n] for i in range(len(toks) - 2 * n + 1)):
             return True
@@ -200,6 +207,16 @@ def supported(draft: str, evidence: list[str]) -> tuple[bool, list[str]]:
     return not wrong, wrong
 
 
+_NUMBER = re.compile(r"[+−-]?\d+(?:,\d{3})*(?:\.\d+)?%?")
+_NEGATION = re.compile(r"\b(?:no|not|never|without|cannot|neither|nor)\b|n['’]t\b", re.I)
+
+
+def _conclusions(text: str) -> list[list[str]]:
+    """Keep word order in a derived claim: swapping the two names reverses the implication."""
+    return [[stem(w) for w in keywords(clause)] for clause in
+            re.findall(r"\b(?:so|therefore|thus)\s+([^.!?]+)", text, re.I)]
+
+
 def check_draft(draft: str, evidence: list[str], question: str = "",
                 reference: str | None = None) -> tuple[bool, list[str]]:
     """Should this draft be shown? Returns (ok, problems). Every check must pass:
@@ -218,7 +235,20 @@ def check_draft(draft: str, evidence: list[str], question: str = "",
         if verdict(draft) != verdict(reference):
             problems.append(f"it says {verdict(draft) or 'nothing'} where the answer is "
                             f"{verdict(reference) or 'not a yes/no'}")
-        whole, left_out = complete(draft, reference)
+        # A bag of supported words cannot distinguish a swapped measurement or
+        # a negated conclusion. On doubt keep the verified template.
+        if _NUMBER.findall(draft) != _NUMBER.findall(reference):
+            problems.append("the numbers or their order changed")
+        if len(_NEGATION.findall(draft)) != len(_NEGATION.findall(reference)):
+            problems.append("the number of negations changed")
+        if _conclusions(draft) != _conclusions(reference):
+            problems.append("the conclusion changed")
+        # A single missing qualifier can change the answer even in a long sentence.
+        whole, left_out = complete(draft, reference, share=1.0)
+        if "chemical symbol" in reference.casefold():
+            symbol = re.search(r"\bis\s+([A-Z][a-z]?)\b", reference)
+            if symbol and not re.search(r"\bis\s+" + symbol[1] + r"\b", draft):
+                problems.append("the chemical symbol changed")
         if not whole:
             problems.append("it left things out: " + ", ".join(left_out[:5]))
     return not problems, problems

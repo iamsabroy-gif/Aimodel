@@ -1,0 +1,22 @@
+[
+ ["Where is Reykjavík?", ["Reykjavík is the capital of Iceland."], "Reykjavík is the capital of Iceland."],
+ ["Who wrote Frankenstein?", ["Mary Shelley wrote Frankenstein.", "Jane Austen wrote Emma."], "Mary Shelley wrote Frankenstein."],
+ ["What is a quokka?", ["A quokka is a small marsupial."], "A quokka is a small marsupial."],
+ ["What does a pangolin eat?", ["A pangolin eats ants and termites."], "A pangolin eats ants and termites."],
+ ["Where is Kilimanjaro?", ["Kilimanjaro is in Tanzania.", "Denali is in Alaska."], "Kilimanjaro is in Tanzania."],
+ ["Where is Ouagadougou?", ["Ouagadougou is the capital of Burkina Faso."], "Ouagadougou is the capital of Burkina Faso."],
+ ["Which city hosted the 1992 Summer Olympics?", ["Barcelona hosted the 1992 Summer Olympics."], "Barcelona hosted the 1992 Summer Olympics."],
+ ["Who painted Guernica?", ["Pablo Picasso painted Guernica.", "Claude Monet painted Water Lilies."], "Pablo Picasso painted Guernica."],
+ ["What is a narwhal?", ["A narwhal is a toothed whale."], "A narwhal is a toothed whale."],
+ ["Does a koala eat eucalyptus leaves?", ["A koala eats eucalyptus leaves."], "Yes. A koala eats eucalyptus leaves."],
+ ["Is a dugong a fish?", ["A dugong is not a fish."], "No. A dugong is not a fish."],
+ ["What is the capital of Slovenia?", ["Ljubljana is the capital of Slovenia.", "Bratislava is the capital of Slovakia."], "Ljubljana is the capital of Slovenia."],
+ ["What is bioluminescence?", ["Bioluminescence is the production of light by living organisms."], "Bioluminescence is the production of light by living organisms."],
+ ["Where was Frida Kahlo born?", ["Frida Kahlo was born in Coyoacán."], "Frida Kahlo was born in Coyoacán."],
+ ["How many legs does a spider have?", ["A spider has eight legs.", "An insect has six legs."], "A spider has eight legs."],
+ ["Is a platypus a mammal?", ["A platypus is a mammal."], "Yes. A platypus is a mammal."],
+ ["Where is Chichén Itzá?", ["Chichén Itzá is in Mexico."], "Chichén Itzá is in Mexico."],
+ ["What instrument did Ravi Shankar play?", ["Ravi Shankar played the sitar."], "Ravi Shankar played the sitar."],
+ ["What is the chemical symbol for tungsten?", ["The chemical symbol for tungsten is W."], "The chemical symbol for tungsten is W."],
+ ["When did Apollo 11 land on the Moon?", ["Apollo 11 landed on the Moon in 1969."], "Apollo 11 landed on the Moon in 1969."]
+]

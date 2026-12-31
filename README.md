@@ -13,7 +13,7 @@ A model is named **Opachi-generation-size**, as models usually are (SmolLM2-135M
 - **Generation** is the writer's design: **1** is the original GPT-style writer, **2** the Llama-style one
   (`train_writer --arch llama`). A new design is a new generation.
 - **Size** is the writer's parameter count, worked out from the writer you load, so it changes as you train
-  bigger ones: **0.2M** (`--size tiny`), **1M** (`small`), **3M** (`base`, the default), **6M** or **7M** (`large`).
+  bigger ones: **0.2M** (`--size tiny`), **1M** (`small`), **3M** (`base`, the default), **6M** or **7M** (`large`), or about **7M** (`xl` with the Llama design).
 - Without a writer it is plain **Opachi** (answers worded by templates).
 
 So the default Kaggle writer is **Opachi-1-3M**, and a Llama-design one **Opachi-2-3M**. The app's title,
@@ -51,6 +51,8 @@ Chatting, studying, evaluating and using a trained writer need only Python 3.9+ 
    file into Terminal to paste its path), `/why`, `/quiz`, `/help`. Type `/quit` to leave.
 5. **Next time:** `cd ~/Aimodel && source .venv/bin/activate && python -m opachi`. It saves as it goes
    (`brain.json` and `brain.neural.npz` in that folder); copy those files to back it up.
+   Opachi can read older compressed neural files. When the network changes, it saves the arrays
+   uncompressed to reduce chat latency. Allow extra disk space for these files.
 6. **Use the writer you trained on Kaggle:** download `writer.npz` from your private Kaggle dataset
    "Aimodel starter writer", put it in the `Aimodel` folder and restart. It says
    `Using your trained writer`. `/writer off` switches it off.
@@ -193,9 +195,11 @@ When you type something, it:
 
 ### Everyday requests
 
-Besides questions, it handles four everyday kinds of request, using only what it has read. Every sentence of
-the reply is one it read (sometimes with "she" spelled out as the name), so nothing is made up, and it says it
-doesn't know when it has nothing to go on. Tap **Why?** to see which sentences it used.
+Opachi uses what it has read to handle four everyday kinds of request. Tap **Why?** to check its evidence.
+For newly studied documents it keeps the original wording for summary quotes, even when it replaces a pronoun
+with a name for search. Older brains may only have the rewritten sentence.
+For questions like "Does pipe A carry more water than pipe B?", Opachi compares rates only when both
+measurements use matching units and time periods. Missing or conflicting measurements leave the question open.
 
 | Ask | What it does |
 |---|---|
@@ -207,16 +211,32 @@ doesn't know when it has nothing to go on. Tap **Why?** to see which sentences i
 With web lookups on, a comparison or explanation of something it hasn't read looks each thing up on Wikipedia
 first; a summary is always of your own documents. It still can't write poems or stories, or translate.
 
-Two test sets check these, written as one conversation each: `sample_data/everyday` (built against) and
-`sample_data/everyday2` (a holdout written before the skills, never used to tune them):
+Each test set runs as one conversation. The original holdout `sample_data/everyday2` now serves as a regression
+set because its errors informed the comparison, summary and follow-up fixes. Run either set with
+`python -m opachi.devset sample_data/everyday2 --misses` or substitute `sample_data/everyday`.
 
 | | before | now |
 |---|---|---|
 | everyday (built against) | 12 of 23 right, 1 wrong | 23 of 23, 0 wrong |
-| everyday2 (holdout) | 13 of 22 right, 3 wrong | 18 of 22, 2 wrong |
+| everyday2 (regression) | 13 of 22 right, 3 wrong | 22 of 22, 0 wrong |
 
-Both declined all 5 requests they should (a poem, a translation, things never read). The existing sets scored
-the same or better.
+Both declined all 5 requests they should (a poem, a translation, things never read).
+
+The fictional towns in `sample_data/dialogue` test topic changes, names at sentence starts and population
+questions. Run `python -m opachi.devset sample_data/dialogue --misses`. The first run got 6 of 9 answerable
+questions right. After using those misses to improve the model, it gets 9 of 9 and declines all 3 unsupported
+questions. This is a regression check. Use different conversations to estimate performance on new material.
+
+### Feedback and conversation memory
+
+A rating on a follow-up applies to the expanded question, such as "Where was Marie Curie born?".
+Quizzes and evaluations preserve the active conversation. Teaching the same reply again reinforces it
+even if the question's spacing, case or final question mark changes. Sleep also combines such repeated
+lessons in older brains. Different answers stay separate and reduce confidence when they compete for the
+same question. Confidence is a heuristic score, not a measured probability.
+
+When direct facts both affirm and deny the same classification, Opachi reports the disagreement and
+shows both sources. A positive rating cannot turn that warning into a taught answer.
 
 Sums, unit conversions and short number stories ("Tom has 5 apples and buys 3 more...") are worked out exactly by
 code, not guessed. A story it can't follow for certain is declined. If you taught it an answer to exactly the same
@@ -366,8 +386,117 @@ examples of `/bad` corrections). Rebuild it with `python -m opachi.sample_data -
 A writer trained on it learns the *skill* of wording an answer from evidence; the facts are only
 examples. Your own `/export` data teaches it your wording.
 
-**What to expect (measured).** A 3-million-parameter writer trained on the starter data on a Kaggle GPU
-(about 5 minutes), tested on questions it never trained on:
+**Compare local writers.** Training needs PyTorch. In a fresh output directory, use the same seed,
+training budget and data for each size. This CPU pilot uses only answer prediction. The corpus still
+contributes vocabulary and unrelated evidence for practice.
+
+```sh
+mkdir -p writer_data/phase4
+for size in base xl; do
+  python -m opachi.train_writer --arch llama --size "$size" --steps 400 --batch 8 --lm-mix 0 --seed 0 --data sample_data --out "writer_data/phase4/$size.npz"
+done
+python -m opachi.train_writer --arch llama --size base --steps 400 --batch 8 --lm-mix 0 --seed 0 --swap 0.15 --data sample_data --out writer_data/phase4/base-low-swap.npz
+OPENBLAS_NUM_THREADS=1 python -m opachi.benchmark_writer --data sample_data --seed 0 writer_data/phase4/base.npz writer_data/phase4/xl.npz writer_data/phase4/base-low-swap.npz
+```
+
+Training groups questions by case, whitespace and trailing punctuation before fitting the tokenizer.
+Repeated examples with the same answer and evidence keep the highest weight. The benchmark regenerates
+the split from the original files and seed. It tests all held-out questions, then only examples changed
+by name substitution. A question can be new even when its facts appear in the corpus. Resuming a writer
+trained on different splits can invalidate this comparison.
+
+`answer_loss` is mean negative log likelihood per answer token. Compare it only with the same tokenizer and name handling.
+`accepted` counts drafts passing the application checks. `exact` ignores punctuation and case.
+`median_ms` includes NumPy generation and verification. The app retains its template if the writer
+changes numbers, negation count or the key words in a derived conclusion. Check the drafts manually
+before choosing a writer. Passing automated checks alone does not establish correctness.
+
+**Pilot results** on the bundled sample data, with 713 training examples and 58 held-out questions.
+Each run used 400 steps with a batch size of 8 and one seed. Time is the median per original question
+on this CPU with one OpenBLAS thread. Each count is out of 58.
+
+| Writer | Name replacement | Answer loss | Accepted | Exact | Accepted after renaming | Median |
+|---|---:|---:|---:|---:|---:|---:|
+| Opachi-2-3M | 85% | 1.7659 | 1 | 0 | 1 | 146 ms |
+| Opachi-2-7M | 85% | 1.7429 | 4 | 0 | 0 | 389 ms |
+| Opachi-2-3M | 15% | 1.3248 | 9 | 4 | 2 | 159 ms |
+
+None of the writers matched a renamed reference exactly. The lower replacement rate was a follow-up
+experiment after inspecting the baseline, so validate it on fresh questions before changing defaults.
+The checkpoints are experimental. Keep template answers enabled for normal use.
+
+#### Copying unfamiliar names
+
+A writer trained with `--copy-names` uses up to eight temporary labels per question. It assigns
+them from the question and evidence before seeing an answer, skipping letters already in use.
+For example, “Łódź is in Poland” can become “X is in Y”. The writer restores the source spellings
+before verification. A wrong choice of label can still produce a wrong answer. The checkpoint stores
+the option, so earlier writers continue to receive ordinary text. Use the updated Opachi code to
+load checkpoints trained with labels.
+
+To continue the 400-step low-swap pilot to 6,000 total steps, run these commands from the repository root.
+The 640 generated practice questions describe fictional examples. Supplemental questions already present
+in the original split are excluded. The resume command restores model weights and starts a new optimizer.
+
+```sh
+mkdir -p writer_data/phase5
+python -m opachi.copy_practice > writer_data/phase5/practice.jsonl
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python -m opachi.train_writer --data sample_data \
+  --augment writer_data/phase5/practice.jsonl --resume writer_data/phase4/base-low-swap.npz \
+  --steps 5600 --batch 2 --lr 0.00035 --lm-mix 0 --swap 0.15 --copy-names \
+  --out writer_data/phase5/opachi-2-3m.npz
+OPENBLAS_NUM_THREADS=1 python -m opachi.benchmark_writer --data sample_data \
+  --augment writer_data/phase5/practice.jsonl --external tests/fixtures/writer_real_world.json \
+  --details writer_data/phase4/base-low-swap.npz writer_data/phase5/opachi-2-3m.npz \
+  > writer_data/phase5/results.json
+```
+
+The external benchmark supplies the evidence and reference for each of 20 real-world questions.
+It measures how the writer uses given facts. It does not test whether Opachi can retrieve the facts.
+The benchmark rejects external prompts matching original or supplemental training questions.
+Use `--details` only when it is appropriate to include actual questions and answers in the output.
+
+**6,000-step experiment.** Both checkpoints below were scored with the updated NumPy decoder
+and verification rules. Each cell shows accepted drafts / normalized exact matches out of the stated
+number of questions. The 50-question score shown at training time uses a smaller sample and a
+different name-substitution pool. The 20-question set was written separately before this run,
+but some question patterns resemble training examples.
+
+| Checkpoint | Original (58) | Renamed (58) | External (20) |
+|---|---:|---:|---:|
+| 400 steps | 9 / 4 | 2 / 0 | 0 / 0 |
+| 6,000 steps | 41 / 38 | 24 / 22 | 4 / 3 |
+
+The trial changed training time, data and name handling together. The individual effects are unknown.
+Some accepted drafts omitted details, such as “eucalyptus” from “eucalyptus leaves”. Keep the writer
+optional. To try it in the CLI, enter `/writer load writer_data/phase5/opachi-2-3m.npz`.
+Use `/writer off` to return to templates.
+
+#### Phase 6 writer experiment
+
+The supplemental dataset contains 5,000 fictional practice questions and 5,000 questions
+derived from GeoNames. The 500-question evaluation uses supplied evidence and covers 280
+held-out city names, 200 periodic-table questions and the 20 Phase 5 real-world questions.
+The city questions share a task and data source with some training examples. See the
+generated `SOURCE.txt` for attribution.
+
+```sh
+python -m pip install geonamescache==3.0.0
+python -m opachi.phase6_data
+OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python -m opachi.train_writer --data sample_data \
+  --augment writer_data/phase6/practice.jsonl --resume writer_data/phase5/opachi-2-3m.npz \
+  --steps 1200 --batch 4 --lr 0.00015 --lm-mix 0 --swap 0.1 \
+  --out writer_data/phase6/candidate.npz
+OPENBLAS_NUM_THREADS=1 python -m opachi.benchmark_writer --data sample_data \
+  --augment writer_data/phase6/practice.jsonl --external writer_data/phase6/external.json \
+  --details writer_data/phase5/opachi-2-3m.npz writer_data/phase6/candidate.npz
+```
+
+For the 9.85M-parameter architecture trial, use `--size 10m --arch llama --copy-names
+--vocab 512` in place of `--resume`. The 100-step CPU trial checks training and NumPy export.
+
+**Historical Kaggle results.** The following 3M results predate the grouped question split and
+updated draft checks. The training budget and scoring differ from the CPU pilot.
 
 | Test | Passes the full safety check |
 |---|---|

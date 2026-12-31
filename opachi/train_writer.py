@@ -31,15 +31,18 @@ from collections import Counter
 
 import numpy as np
 
+from .copy_names import label_inputs, replace_words
 from .transformer import END, PAD, BPETokenizer, CharTokenizer, TinyTransformer, ffn_size, model_name
 
 SIZES = {  # name: (layers, heads, dimensions, tokens of context)
     "tiny": (2, 2, 64, 128),     # for a quick test on a CPU
     "small": (4, 4, 128, 256),
     "base": (6, 6, 192, 384),    # about 3M parameters: the Kaggle default
-    "large": (8, 8, 256, 384),   # about 7M parameters: needs a GPU; slower on a phone
+    "large": (8, 8, 256, 384),   # about 6M with the Llama design
+    "xl": (9, 8, 256, 384),      # about 7M with the Llama design
+    "10m": (9, 10, 320, 384),
 }
-KV_HEADS = {"tiny": 1, "small": 2, "base": 2, "large": 2}  # --arch llama: heads with their own keys and values
+KV_HEADS = {"tiny": 1, "small": 2, "base": 2, "large": 2, "xl": 2, "10m": 2}  # --arch llama: heads with their own keys and values
 
 
 def load_data(folder: str) -> tuple[list[dict], list[str]]:
@@ -51,6 +54,40 @@ def load_data(folder: str) -> tuple[list[dict], list[str]]:
         with open(corpus_path, encoding="utf-8") as f:
             corpus = [line.rstrip("\n") for line in f if line.strip()]
     return examples, corpus
+
+
+def _question_key(row):
+    return " ".join(row["question"].casefold().split()).rstrip(" ?.")
+
+
+def supplement(train: list[dict], original: list[dict], extra: list[dict]) -> None:
+    """Add at most one practice example per new question. Keep the original split fixed."""
+    used = {_question_key(row) for row in original}
+    for row in extra:
+        key = _question_key(row)
+        if key and key not in used and row["answer"].strip() and row["evidence"]:
+            train.append(row)
+            used.add(key)
+
+
+def split_examples(examples: list[dict], seed: int) -> tuple[list[dict], list[dict]]:
+    """Keep variants of a question together, even if the evidence order differs."""
+    groups = {}
+    for row in examples:
+        question = _question_key(row)
+        if not question or not row["answer"].strip():
+            continue
+        key = (tuple(sorted(row["evidence"])), row["answer"].strip())
+        group = groups.setdefault(question, {})
+        if key not in group or row.get("weight", 1) > group[key].get("weight", 1):
+            group[key] = row
+    names = sorted(groups)
+    random.Random(seed).shuffle(names)
+    n = min(200, len(names) // 10)
+    train = [row for name in names[n:] for row in groups[name].values()]
+    # One reference per question keeps frequently repeated prompts from dominating.
+    held = [max(groups[name].values(), key=lambda r: r.get("weight", 1)) for name in names[:n]]
+    return train, held
 
 
 def _torch_model(torch, n_vocab: int, block: int, d: int, n_layer: int, n_head: int, dropout: float,
@@ -260,7 +297,8 @@ class Batches:
     copy names from the evidence instead of reciting facts it memorised.
     """
 
-    def __init__(self, tokenizer, examples, corpus, block, rng, swap: float = 0.85):
+    def __init__(self, tokenizer, examples, corpus, block, rng, swap: float = 0.85, copy_names: bool = False):
+        self.copy_names = copy_names
         self.tok, self.examples, self.block, self.rng = tokenizer, examples, block, rng
         self.weights = [float(e.get("weight", 1.0)) for e in examples]
         self.corpus, self.swap = corpus, swap
@@ -281,6 +319,9 @@ class Batches:
         question, answer = ex["question"], ex["answer"]
         if evidence and self.rng.random() < self.swap:
             question, evidence, answer = self._swap_names(question, evidence, answer)
+        if self.copy_names:
+            question, evidence, mapping = label_inputs(question, evidence)
+            answer = replace_words(answer, mapping)
         ids, start = self.tok.example(question, evidence, answer, self.block)
         mask = [0] * (start - 1) + [1] * (len(ids) - start)
         return ids, mask
@@ -304,7 +345,10 @@ class Batches:
             xs.append(x + [PAD] * pad)
             ys.append(y + [PAD] * pad)
             ms.append(m + [0] * pad)
-        return np.array(xs), np.array(ys), np.array(ms, dtype=np.float32)
+        # Causal attention cannot see trailing padding. Crop it before the expensive layers.
+        width = max(i + 1 for mask in ms for i, active in enumerate(mask) if active)
+        return (np.array(xs)[:, :width], np.array(ys)[:, :width],
+                np.array(ms, dtype=np.float32)[:, :width])
 
 
 def evaluate(net: TinyTransformer, held_out: list[dict], limit: int = 50,
@@ -357,6 +401,8 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
     ap.add_argument("--lr", type=float, default=1e-3,
                     help="small models learn to copy from the evidence much sooner at 1e-3")
     ap.add_argument("--lm-mix", type=float, default=0.3, help="share of language practice")
+    ap.add_argument("--copy-names", action="store_true", help="learn to copy unfamiliar names using temporary labels")
+    ap.add_argument("--augment", help="supplemental training JSONL, excluding held-out questions")
     ap.add_argument("--resume", help="a writer .npz to keep training")
     ap.add_argument("--arch", choices=("gpt", "llama"),
                     help="gpt (default): the original design. llama: the design of today's small open models "
@@ -382,7 +428,12 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
     torch.manual_seed(args.seed)
     device = pick_device(torch, args.device)
     examples, corpus = load_data(args.data)
-    if not examples and not corpus:
+    train, held_out = split_examples(examples, args.seed)
+    if args.augment:
+        with open(args.augment, encoding="utf-8") as f:
+            extra = [json.loads(line) for line in f if line.strip()]
+        supplement(train, examples, extra)
+    if not train and not corpus:
         raise SystemExit("No training data found. Run /export first.")
 
     old = TinyTransformer.load(args.resume) if args.resume else None
@@ -394,19 +445,18 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
                              "Train a new one (leave out --resume) to change the design.")
     else:
         n_layer, n_head, d, block = SIZES[args.size]
-        texts = corpus + [t for e in examples for t in [e["question"], e["answer"], *e["evidence"]]]
+        texts = corpus + [t for e in train for t in [e["question"], e["answer"], *e["evidence"]]]
         tokenizer = (BPETokenizer.build(texts, vocab_size=args.vocab) if args.tokens == "bpe"
                      else CharTokenizer.build(texts))
         cfg = {"n_layer": n_layer, "n_head": n_head, "d_model": d, "block_size": block,
                "vocab_size": len(tokenizer)}
         if args.arch == "llama":
             cfg.update(arch="llama", n_kv_head=KV_HEADS[args.size], ffn=ffn_size(d), rope_theta=10000.0)
+    if args.copy_names:
+        cfg["copy_names"] = True
     arch = cfg.get("arch", "gpt")
 
-    rng.shuffle(examples)
-    n_held = min(max(1, len(examples) // 10), 200) if len(examples) >= 10 else 0
-    held_out, train = examples[:n_held], examples[n_held:]
-    print(f"Training on {device}: {len(train)} examples (+{n_held} held out), "
+    print(f"Training on {device}: {len(train)} examples (+{len(held_out)} held out), "
           f"{len(corpus)} lines of text, {len(tokenizer)} {tokenizer.kind} tokens.")
 
     model = _torch_model(torch, len(tokenizer), block, d, n_layer, n_head, dropout=0.1, arch=arch,
@@ -418,7 +468,7 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1)
     use_amp = device == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
-    batches = Batches(tokenizer, train, corpus, block, rng, swap=args.swap)
+    batches = Batches(tokenizer, train, corpus, block, rng, swap=args.swap, copy_names=cfg.get("copy_names", False))
     warmup, start, avg = min(200, args.steps // 10), time.time(), None
     report_every, window = max(1, args.steps // 20), []
 
@@ -463,15 +513,15 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
         raise SystemExit("The numpy copy doesn't match the trained model; not saving it.")
 
     if held_out:
-        common, rare = name_stats(corpus + [e["answer"] for e in examples])
+        common, rare = name_stats(corpus + [e["answer"] for e in train])
         report = evaluate(net, held_out, common=common, rare=rare)
         seen, new = report["seen"], report["new"]
         net.meta.update({"grounded_rate": seen["grounded"], "same_rate": seen["same"],
                          "new_names_grounded": new["grounded"], "new_names_same": new["same"]})
-        print(f"Held-out questions ({seen['checked']}): {seen['grounded']:.0%} used only words from "
-              f"their evidence; {seen['same']:.0%} matched the reference answer.")
-        print(f"Same questions with NEW names it has never seen: {new['grounded']:.0%} passed; "
-              f"{new['same']:.0%} matched the reference. (This is the real test of reading evidence.)")
+        print(f"Held-out questions ({seen['checked']}): {seen['grounded']:.0%} passed draft checks, "
+              f"{seen['same']:.0%} matched the reference answer.")
+        print(f"With name substitution enabled: {new['grounded']:.0%} passed draft checks, "
+              f"{new['same']:.0%} matched the reference.")
         for q, draft, ok in new["samples"]:
             print(f"  Q: {q}\n  A: {draft}  [{'grounded' if ok else 'NOT grounded'}]")
     net.save(args.out)

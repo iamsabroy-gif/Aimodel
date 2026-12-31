@@ -283,6 +283,13 @@ class TestSafetyCheck(unittest.TestCase):
         for good in ("The sheep eats grass.", "The moose eats plants."):
             self.assertTrue(self.check(good, good)[0])
 
+    def test_one_missing_detail_in_a_long_answer_is_rejected(self):
+        reference = "The koala eats eucalyptus leaves in Australian forests."
+        draft = "The koala eats leaves in Australian forests."
+        ok, problems = check_draft(draft, [reference], reference=reference)
+        self.assertFalse(ok)
+        self.assertIn("it left things out: eucalyptus", problems)
+
     def test_reasoning_steps_and_asides_are_allowed(self):
         chain = "Yes. Cats are mammals, and mammals are warm-blooded animals, so a cat is an animal."
         self.assertTrue(self.check(chain, chain)[0])

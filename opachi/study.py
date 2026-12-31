@@ -474,6 +474,7 @@ class StudyMixin:
 
     def quiz(self, n: int = 5) -> dict:
         """Take an exam: answer my own questions from memory and grade myself."""
+        context, self._context = self._context, {}
         saved = (self.last_match, self.last_query, self.last_reply, self.last_source, self.last_trace)
         results = []
         try:
@@ -483,6 +484,7 @@ class StudyMixin:
                 results.append({**q, "reply": reply, "correct": correct})
                 self.record(q, correct)
         finally:
+            self._context = context
             (self.last_match, self.last_query, self.last_reply,
              self.last_source, self.last_trace) = saved
         score = sum(r["correct"] for r in results)
@@ -504,6 +506,28 @@ class StudyMixin:
         entries = [self._known[g["text"]] for g in old if g["text"] in self._known]
         self._updated.extend(old)
         self._remove(entries, shelve=False)
+
+    def _merge_taught_repeats(self) -> int:
+        """Consolidate older brains with several spellings of the same lesson."""
+        unique = {}
+        before = len(self.memories)
+        for index, memory in enumerate(self.memories):
+            key = (self._prompt_key(memory["prompt"]), memory["response"])
+            if self.last_match == index:
+                self.last_match = list(unique).index(key) if key in unique else len(unique)
+            if key not in unique:
+                unique[key] = memory
+                continue
+            kept = self._init_item(unique[key])
+            # A second teaching reinforces by 0.5. Keep all later feedback.
+            kept["weight"] += memory["weight"] - 0.5
+            for field in ("n", "ok", "bad"):
+                kept[field] += memory.get(field, 0)
+            for field in ("s", "iv"):
+                kept[field] = max(kept[field], memory.get(field, 0))
+            kept["due"] = min(kept["due"], memory.get("due", self.day))
+        self.memories = list(unique.values())
+        return before - len(unique)
 
     def _merge_duplicates(self) -> int:
         groups: dict[frozenset, list[dict]] = {}
@@ -564,7 +588,7 @@ class StudyMixin:
         contradictions = self._settle_contradictions()
         faded = [e for e in self.knowledge if not self._protected(e) and e["s"] < FADE_BELOW]
         self._remove(faded, shelve=True)
-        merged = self._merge_duplicates()
+        merged = self._merge_duplicates() + self._merge_taught_repeats()
         loss = self.retrain(epochs=2, limit=2000) if self.knowledge or self.memories else None
         return {"day": self.day, "faded": [e["text"] for e in faded], "merged": merged,
                 "contradictions": contradictions, "retrained": loss,

@@ -344,6 +344,7 @@ def run_greetings() -> dict:
 # --------------------------------------------------------------- D, E, F: your brain
 def _quietly(model: LearningModel, work):
     """Run `work()` without leaving a trace on what the chat shows or learns."""
+    context, model._context = model._context, {}
     saved = (model.last_match, model.last_query, model.last_reply, model.last_source, model.last_trace,
              model._last_talk, model.writer_enabled, model._rng)
     model.writer_enabled = False       # this measures what it knows, not how the writer words it
@@ -351,6 +352,7 @@ def _quietly(model: LearningModel, work):
     try:
         return work()
     finally:
+        model._context = context
         (model.last_match, model.last_query, model.last_reply, model.last_source, model.last_trace,
          model._last_talk, model.writer_enabled, model._rng) = saved
 

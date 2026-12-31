@@ -207,6 +207,8 @@ class EverydayMixin:
         if len(sentences) < 2:
             return None
         n = max(1, min(n or 3, len(sentences)))
+        # Subject expansion helps retrieval, but can change the meaning of a quote.
+        sentences = [{**e, "text": e["original"]} if "original" in e else e for e in sentences]
         chosen = self._central(sentences, n)
         reply = " ".join(e["text"] for e in chosen)
         steps = [{"kind": "summary", "text": e["text"], "source": e["source"], "quoted": True} for e in chosen]
@@ -221,9 +223,17 @@ class EverydayMixin:
         is about), then the ones most like all the others, skipping near-repeats. In the text's order."""
         vectors = [_vector(e["text"]) for e in sentences]
         count = len(sentences)
+        # Sum of pairwise cosines = dot with the sum of unit vectors,
+        # excluding the sentence itself. Avoid scanning every pair.
+        total = Counter()
+        norms = [math.sqrt(sum(x * x for x in v.values())) for v in vectors]
+        for v, norm in zip(vectors, norms):
+            for word, freq in v.items():
+                total[word] += freq / norm
         scores = []
         for i, v in enumerate(vectors):
-            shared = sum(_cosine(v, w) for j, w in enumerate(vectors) if j != i) / max(1, count - 1)
+            similarity = sum(freq / norms[i] * total[word] for word, freq in v.items())
+            shared = (similarity - bool(v)) / max(1, count - 1)
             scores.append(shared + 0.05 * (1 - i / count) + (1.0 if i == 0 else 0.0))
         chosen: list[int] = []
         for i in sorted(range(count), key=lambda i: -scores[i]):
@@ -326,17 +336,41 @@ class EverydayMixin:
         gender = self._is_person(fact["subj"])
         return said if gender is None else {"m": "he", "f": "she"}.get(gender, fact["subj"])
 
+    @staticmethod
+    def proportion_question(question: str):
+        return re.match(r"^what (?:share|proportion|percentage|fraction|percent) of (.+)", question, re.I)
+
+    def proportion_answer(self, match: re.Match):
+        """Find a stated proportion even when the source uses a fraction instead of a percent."""
+        terms = _roots(re.sub(r"\b(?:have|has|had)\b", "", match[1], flags=re.I))
+        if not terms:
+            return None
+        amount = re.compile(r"\b(?:\d+(?:\.\d+)?\s*(?:%|per\s*cent\b)|\d+/\d+\b|"
+                            r"(?:a|one|two|three|four|five|six|seven|eight|nine|\d+)[ -]"
+                            r"(?:half|third|quarter|fourth|fifth|sixth|seventh|eighth|ninth|tenth)s?\b)", re.I)
+        matches = []
+        for entry in self.knowledge:
+            sentence = entry["text"]
+            if amount.search(sentence) and terms <= _roots(sentence):
+                matches.append(entry)
+        if len(matches) != 1:
+            return None
+        e = matches[0]
+        quote = e.get("original", e["text"])
+        return quote, 0.8, [{"kind": "evidence", "source": e["source"], "text": quote,
+                             "sentence": e["text"], "quoted": True}]
+
     # -- follow-up questions
     def _is_person(self, name: str) -> str | None:
         """'m', 'f' or '?' for a person, None for a thing: people are born, die and marry."""
         pool = self._mentions(name)
-        if not any(_EVENTS.search(e["text"].lower()) for e in pool):
+        if not any(self._opens_with(e, name) and _EVENTS.search(e["text"].lower()) for e in pool):
             return None
         sources = Counter(e["source"] for e in pool)
         words = Counter()
         for e in self._all_sentences():
             if e["source"] == sources.most_common(1)[0][0]:
-                words.update(t for t in tokenize(e["text"]) if t in ("he", "his", "him", "she", "her", "hers"))
+                words.update(t for t in tokenize(e.get("original", e["text"])) if t in ("he", "his", "him", "she", "her", "hers"))
         male = words["he"] + words["his"] + words["him"]
         female = words["she"] + words["her"] + words["hers"]
         return "m" if male > 2 * female else "f" if female > 2 * male else "?"
@@ -358,18 +392,34 @@ class EverydayMixin:
             shown = _LEADING.sub("", text[start:end])
             if shown and shown not in out:
                 out.append(shown)
+        # Names used only at sentence starts are absent from the mid-sentence
+        # capitalisation index. Check explicit subjects before guessing from a reply.
+        if not out:
+            for start, end in runs:
+                candidate = _LEADING.sub("", text[start:end])
+                if candidate and any(_ARTICLE.sub("", f["subj"]) == candidate for f in self.facts):
+                    out.append(candidate)
         return out
 
     def follow_up(self, text: str) -> tuple[str, str | None]:
         """The question with 'she', 'it' or 'what about X' spelled out from the conversation, and a note
         saying what was taken to mean what (None if nothing changed)."""
         ctx = getattr(self, "_context", None) or {}
+        # Reuse a resolved subject and predicate only for a time/place pair.
+        short = re.fullmatch(r"(?:and\s+)?(when|where)[?.!]*", text.strip(), re.I)
+        prior = ctx.get("question", "")
+        previous = re.match(r"^(when|where)\s+(?:was|were|did|is|are|does|do)\s+", prior, re.I)
+        subject = ctx.get("subject")
+        if (short and previous and subject and short[1].lower() != previous[1].lower()
+                and re.search(r"\b" + re.escape(subject) + r"\b\s+\w", prior, re.I)):
+            asked = short[1].capitalize() + prior[previous.end(1):]
+            return asked, f"Took '{text.strip()}' to mean: {asked}"
         m = _WHAT_ABOUT.match(text.strip())
         if m and ctx.get("question") and ctx.get("subject"):
             new = _clean(m.group("x") or m.group("y"))
             old = ctx["subject"]
             q = ctx["question"]
-            spot = re.search(re.escape(old), q, re.I)
+            spot = re.search(r"\b" + re.escape(old) + r"\b", q, re.I)
             if spot and new and len(new.split()) <= 5:
                 asked = q[:spot.start()] + new + q[spot.end():]
                 return asked, f"Took '{text.strip()}' to mean: {asked}"
@@ -418,7 +468,8 @@ class EverydayMixin:
             self._context = ctx
             return
         subject = names[0]
-        ctx["subject"], ctx["question"] = subject, question
+        # Don't silently reuse a person or thing from a previous topic.
+        ctx = {"subject": subject, "question": question}
         gender = self._is_person(subject)
         if gender is not None:
             ctx["person"] = (subject, gender)

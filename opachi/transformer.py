@@ -36,6 +36,8 @@ from collections import Counter
 
 import numpy as np
 
+from .copy_names import label_inputs, replace_words
+
 SPECIALS = ["<pad>", "<q>", "<e>", "<a>", "<end>", "<unk>"]
 # Every printable ASCII character (and newline) is always known, seen in training or not.
 BASE_CHARS = [chr(c) for c in range(32, 127)] + ["\n"]
@@ -265,6 +267,8 @@ class TinyTransformer:
         self.d = config["d_model"]
         self.block = config["block_size"]
         self.hd = self.d // self.n_head
+        # np.sqrt(int) yields float64, which would promote all following layers.
+        self.attention_scale = np.float32(self.hd ** -0.5)
         self.n_kv = config.get("n_kv_head", self.n_head)  # heads that have their own keys and values
         if self.n_head % self.n_kv:
             raise ValueError("n_head must be a multiple of n_kv_head")
@@ -321,7 +325,7 @@ class TinyTransformer:
         return self._norm(x, "ln_f") @ self.w["tok_emb"].T
 
     # --------------------------------------------------- whole text at once
-    def forward(self, ids: list[int], cache: list | None = None) -> np.ndarray:
+    def forward(self, ids: list[int], cache: list | None = None, *, last_only: bool = False) -> np.ndarray:
         """Next-token scores at every position (T, vocab). Fills `cache` if given."""
         ids = list(ids)[: self.block]
         t = len(ids)
@@ -333,7 +337,7 @@ class TinyTransformer:
             h = self._norm(x, f"h{l}.ln1")
             q, k, v = (z.transpose(1, 0, 2) for z in self._qkv(l, h, pos))  # (heads, T, hd)
             kk, vv = (np.repeat(z, group, axis=0) for z in (k, v)) if group > 1 else (k, v)
-            att = q @ kk.transpose(0, 2, 1) / np.sqrt(self.hd) + mask
+            att = q @ kk.transpose(0, 2, 1) * self.attention_scale + mask
             y = (_softmax(att) @ vv).transpose(1, 0, 2).reshape(t, self.d)
             x = x + self._proj(l, y)
             x = self._mlp(l, x)
@@ -342,7 +346,7 @@ class TinyTransformer:
                 vc = np.zeros_like(kc)
                 kc[:, :t], vc[:, :t] = k, v
                 cache.append([kc, vc])
-        return self._logits(x)
+        return self._logits(x[-1:] if last_only else x)
 
     # ------------------------------------------------ one new token
     def _step(self, token: int, pos: int, cache: list) -> np.ndarray:
@@ -355,7 +359,7 @@ class TinyTransformer:
             kc, vc = cache[l]
             kc[:, pos], vc[:, pos] = k, v
             q = q.reshape(self.n_kv, group, self.hd)          # the heads that share each key/value head
-            att = _softmax(np.einsum("kgd,ktd->kgt", q, kc[:, : pos + 1]) / np.sqrt(self.hd))
+            att = _softmax(np.einsum("kgd,ktd->kgt", q, kc[:, : pos + 1]) * self.attention_scale)
             y = np.einsum("kgt,ktd->kgd", att, vc[:, : pos + 1]).reshape(self.d)
             x = x + self._proj(l, y)
             x = self._mlp(l, x)
@@ -371,12 +375,13 @@ class TinyTransformer:
         prompt = list(prompt)[: self.block - 1]
         max_new = min(max_new, self.block - len(prompt))
         cache: list = []
-        logits = self.forward(prompt, cache)[-1]
+        logits = self.forward(prompt, cache, last_only=True)[-1]
         out: list[int] = []
         text = ""
         for _ in range(max_new):
             logits = logits.copy()
-            logits[[PAD, Q, E, A]] = -np.inf  # structure tokens are never written
+            # UNK decodes to nothing and can otherwise loop until the token budget runs out.
+            logits[[PAD, Q, E, A, UNK]] = -np.inf
             token = self._choose(logits, temperature, rng, guard, text)
             if token is None or token == END:
                 break
@@ -384,7 +389,7 @@ class TinyTransformer:
             if guard is not None:
                 text += self._pieces()[token]
             pos = len(prompt) + len(out) - 1
-            if pos >= self.block:
+            if len(out) == max_new or pos >= self.block:
                 break
             logits = self._step(token, pos, cache)
         return out
@@ -407,9 +412,12 @@ class TinyTransformer:
             if not np.isfinite(logits[t]):
                 return False
             return guard.ok(text, "", ending=True) if t == END else guard.ok(text, pieces[t])
-        order = np.argsort(-logits)
         if temperature <= 0:
-            return next((int(t) for t in order if fine(int(t))), None)
+            top = int(np.argmax(logits))
+            if fine(top):
+                return top
+            return next((int(t) for t in np.argsort(-logits) if fine(int(t))), None)
+        order = np.argsort(-logits)
         good = [int(t) for t in order[:look] if fine(int(t))] or \
             [next((int(t) for t in order[look:] if fine(int(t))), None)]
         if good[0] is None:
@@ -421,6 +429,9 @@ class TinyTransformer:
         """An answer to `question` from `evidence`. With `limit_words` (the default) it only uses words the
         draft check allows (see writer.WordGuard); it can still be wrong in other ways, so drafts are checked."""
         max_new = min(max_new, self.block // 2)
+        mapping = {}
+        if self.cfg.get("copy_names"):
+            question, evidence, mapping = label_inputs(question, evidence)
         ids = self.tokenizer.prompt(question, evidence, self.block - max_new)
         guard = None
         if limit_words:
@@ -430,7 +441,7 @@ class TinyTransformer:
         cut = re.search(r"[A-Za-z0-9']+$", text)
         if guard is not None and cut and not guard.ok(text[:cut.start()], cut.group(0), ending=True):
             text = text[:cut.start()]  # it ran out of room in the middle of a word ("ver" of "very")
-        return text.strip()
+        return replace_words(text.strip(), {label: word for word, label in mapping.items()})
 
     # --------------------------------------------------------- persistence
     def save(self, path: str) -> None:
@@ -443,11 +454,11 @@ class TinyTransformer:
 
     @classmethod
     def load(cls, path: str) -> "TinyTransformer":
-        data = np.load(os.path.expanduser(path))
-        config = json.loads(str(data["__config__"]))
-        tok = json.loads(str(data["__tokenizer__"] if "__tokenizer__" in data else data["__chars__"]))
-        meta = json.loads(str(data["__meta__"])) if "__meta__" in data else {}
-        weights = {k: data[k] for k in data.files if not k.startswith("__")}
+        with np.load(os.path.expanduser(path)) as data:
+            config = json.loads(str(data["__config__"]))
+            tok = json.loads(str(data["__tokenizer__"] if "__tokenizer__" in data else data["__chars__"]))
+            meta = json.loads(str(data["__meta__"])) if "__meta__" in data else {}
+            weights = {k: data[k] for k in data.files if not k.startswith("__")}
         return cls(config, weights, tokenizer_from_json(tok), meta)
 
     @classmethod

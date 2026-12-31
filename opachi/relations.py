@@ -11,6 +11,7 @@ returned, so the caller can carry on with its other ways of answering.
 from __future__ import annotations
 
 import re
+from collections import deque
 
 from .quantities import cap, find_names
 
@@ -20,7 +21,9 @@ _LOC = re.compile(r"^" + _ART + _NAME + r"\s+(?:lives in|live in|is located in|i
 _CAPITAL = re.compile(r"^" + _ART + _NAME + r"\s+is the capital(?: city)? of\s+" + _ART + _NAME + r"\.?$", re.I)
 _FAMILY = re.compile(r"^" + _ART + _NAME + r"\s+is the (mother|father|brother|sister|son|daughter|husband|wife|uncle|aunt|cousin) of\s+" + _NAME + r"\.?$", re.I)
 _ISA = re.compile(r"^" + _ART + r"([A-Za-z][\w -]*?)\s+(?:is|are)\s+(?:a|an)\s+([a-z][\w -]*?)\.?$", re.I)
-_ORDER = re.compile(r"^" + _ART + _NAME + r"\s+is\s+(older|taller|younger|shorter|faster|slower|heavier|lighter|bigger|smaller)\s+than\s+" + _ART + _NAME + r"\.?$", re.I)
+_COMPARISON = r"(older|taller|younger|shorter|faster|slower|heavier|lighter|bigger|smaller)\s+than\s+" + _ART + _NAME
+_ORDER = re.compile(r"^" + _ART + _NAME + r"\s+is\s+" + _COMPARISON + r"\.?$", re.I)
+_ORDER_QUERY = re.compile(r"^is " + _ART + _NAME + r"\s+" + _COMPARISON + r"$", re.I)
 _HAS = re.compile(r"^" + _ART + _NAME + r"\s+has\s+(\d[\d,]*)\s+([a-z]+)\.?$", re.I)
 _OPPOSITE = {"younger": "older", "shorter": "taller", "slower": "faster", "lighter": "heavier", "smaller": "bigger"}
 _CHILD = {"son", "daughter"}
@@ -219,6 +222,51 @@ class Relations:
                     [{"kind": "inference", "text": sent, "source": src}])
         return None
 
+    @staticmethod
+    def is_comparison(question: str) -> bool:
+        return bool(_ORDER_QUERY.fullmatch(question.strip().rstrip("?").strip()))
+
+    def compare_chain(self, question: str):
+        """Return a shortest proof of a strict comparison, or abstain if both directions hold."""
+        match = _ORDER_QUERY.fullmatch(question.strip().rstrip("?").strip())
+        if not match:
+            return None
+        left, adjective, right = map(_key, match.groups())
+        if left == right:
+            return None
+        if adjective in _OPPOSITE:
+            left, right = right, left
+        base = _OPPOSITE.get(adjective, adjective)
+        graph = {}
+        for a, adj, b, sentence, source in self.order:
+            if adj == base:
+                graph.setdefault(_key(a), []).append((_key(b), sentence, source))
+
+        def proof(start, goal):
+            queue = deque([start])
+            parent = {start: None}
+            while queue:
+                node = queue.popleft()
+                for child, sentence, source in graph.get(node, ()):
+                    if child in parent:
+                        continue
+                    parent[child] = (node, sentence, source)
+                    if child == goal:
+                        steps = []
+                        while child != start:
+                            child, sentence, source = parent[child]
+                            steps.append({"kind": "evidence", "text": sentence, "source": source,
+                                          "sentence": sentence, "quoted": True})
+                        return steps[::-1]
+                    queue.append(child)
+            return []
+
+        forward, reverse = proof(left, right), proof(right, left)
+        if bool(forward) == bool(reverse):
+            return None
+        steps = forward or reverse
+        return ("Yes. " if forward else "No. ") + " ".join(s["text"] for s in steps), steps
+
     # -- who is the oldest / youngest of ...
     def _order_question(self, q: str):
         m = re.match(r"^(?:who|which|what) is the (oldest|youngest|tallest|shortest|fastest|slowest|heaviest|lightest|biggest|smallest) (?:one )?(?:of|in|among) (?:the )?(.+)$", q, re.I)
@@ -242,6 +290,8 @@ class Relations:
             for a in names:
                 for b in list(beats[a]):
                     beats[a] |= beats[b]
+        if any(n in beats[n] for n in names):
+            return None  # a strict ordering cannot contain a cycle
         if top:
             winners = [n for n in names if len(beats[n]) == len(names) - 1]
         else:
@@ -270,7 +320,7 @@ class Relations:
 
     def answer(self, question: str):
         q = question.strip().rstrip("?").strip()
-        for step in (self._place_question, self._in_question, self._order_question):
+        for step in (self.compare_chain, self._place_question, self._in_question, self._order_question):
             got = step(q)
             if got:
                 return got

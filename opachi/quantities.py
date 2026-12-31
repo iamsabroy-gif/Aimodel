@@ -12,6 +12,7 @@ settle it, nothing is returned, so the caller can carry on with its other ways o
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
                 "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
@@ -26,6 +27,14 @@ _MEASURE = re.compile(
 _OF = re.compile(  # "Jupiter has a diameter of 139820 kilometers."
     r"^(?:the |a |an )?(?P<subj>[A-Z0-9][\w'.-]*(?: [\w'.-]+){0,3}?)\s+(?:has|have|is|are)\s+(?:a |an |the )?"
     r"(?P<attr>[a-z]+)\s+of\s+(?:about |around |roughly )?(?P<num>\d[\d,]*(?:\.\d+)?)\s+(?P<unit>[a-z]+)\s*" + _ASIDE + r"\.?$", re.I)
+_RATE = re.compile(
+    r"^(?:the )?(?P<name>[\w'-]+(?: [\w'-]+){0,3}) (?P<verb>carries|carry|pumps?|produces?|uses?|delivers?) "
+    r"(?P<average>an average of )?(?:about |roughly |around )?"
+    r"(?P<value>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?) "
+    r"(?P<unit>(?:cubic )?[a-z]+) of (?P<material>[a-z]+) per (?P<time>[a-z]+)\.?$", re.I)
+_RATE_QUESTION = re.compile(
+    r"^do(?:es)? (?:the )?(?P<a>[\w'-]+(?: [\w'-]+){0,3}) (?P<verb>carry|pump|produce|use|deliver) (?P<direction>more|less) "
+    r"(?P<material>[a-z]+) than (?:the )?(?P<b>[\w'-]+(?: [\w'-]+){0,3})\??$", re.I)
 _LIST = re.compile(
     r"^(?:the |a |an )?(?P<subj>[A-Z][\w'.-]*(?: [\w'.-]+){0,3}?)\s+"
     r"(?P<verb>teaches|speaks|plays|owns|contains|includes|sells|offers|grows|studies|eats|has|have|likes)\s+"
@@ -151,12 +160,21 @@ class Quantities:
         """sentences: dicts with "text" and "source"."""
         self.measures: list[Measure] = []
         self.lists: list[dict] = []
+        self.rates = {}
         seen = set()
         for s in sentences:
             text = s["text"].strip()
             if text.lower() in seen:  # the same sentence kept as knowledge and as a fact
                 continue
             seen.add(text.lower())
+            rate = _RATE.match(text.lower())
+            if rate:
+                verb = "carry" if rate["verb"] == "carries" else rate["verb"].rstrip("s")
+                key = (rate["name"], verb, rate["material"])
+                unit = (rate["unit"], rate["time"], rate["average"])
+                value = Decimal(rate["value"].replace(",", ""))
+                self.rates.setdefault(key, {})[unit, value] = s
+                continue
             m = _MEASURE.match(text)
             if m:
                 num = m.group("num").lower().replace(",", "")
@@ -221,6 +239,27 @@ class Quantities:
                 top = [k for k in top if groups[k][0].kind in _SIZES] or top
             return groups[top[0]] if len(top) == 1 else None
         return next(iter(groups.values())) if len(groups) == 1 else None
+
+    @staticmethod
+    def rate_question(question: str):
+        return _RATE_QUESTION.fullmatch(question.strip().lower())
+
+    def compare_rates(self, q: re.Match):
+        """Only compare unambiguous measurements of the same material and rate."""
+        if q["a"] == q["b"]:
+            return None
+        left, right = (self.rates.get((q[x], q["verb"], q["material"]), {}) for x in ("a", "b"))
+        if len(left) != 1 or len(right) != 1:
+            return None
+        (unit_a, a), (unit_b, b) = next(iter(left)), next(iter(right))
+        if unit_a != unit_b or a == b:
+            return None
+        yes = (a > b) == (q["direction"] == "more")
+        evidence = [left[unit_a, a], right[unit_b, b]]
+        steps = [{"kind": "evidence", "text": e["text"], "source": e["source"]} for e in evidence]
+        steps.append({"kind": "inference", "source": "my reasoning",
+                      "text": f"{a} {'>' if a > b else '<'} {b}"})
+        return ("Yes. " if yes else "No. ") + " ".join(e["text"] for e in evidence), steps
 
     def compare(self, question: str):
         """(reply, steps) for 'Which is higher, A or B?', 'Is A higher than B?', 'What is the
@@ -295,6 +334,18 @@ class Quantities:
     def count(self, question: str):
         """'How many languages does Maple School teach?' and 'Does Oak School teach French?'"""
         q = question.strip().rstrip("?").strip()
+        population = re.fullmatch(
+            r"how many (?:people|residents|inhabitants) (?:does (.+) have|live in (.+))", q, re.I)
+        if population:
+            name = re.sub(r"^the ", "", population[1] or population[2], flags=re.I)
+            measures = [m for m in self.measures if m.name.lower() == name.lower()
+                        and m.rest in ("people population", "inhabitants population",
+                                       "residents population", "residents", "inhabitants")]
+            if len({m.value for m in measures}) == 1:
+                m = measures[0]
+                return m.sentence, [{"kind": "evidence", "text": m.sentence, "source": m.source,
+                                     "sentence": m.sentence, "quoted": True}]
+            return None
         entities = find_names(q, [l["subj"] for l in self.lists])
         if len(entities) != 1:
             return None
