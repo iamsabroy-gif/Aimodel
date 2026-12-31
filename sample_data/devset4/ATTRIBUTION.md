@@ -4,4 +4,4 @@ each article's history. questions.json: 53 questions written before the model wa
 
 This was an untouched HOLDOUT for the word-vector work: the vectors were tuned on devset, devset2 and devset3
 only, and this set was scored once afterwards. Its misses have not been read yet.
-Run: python -m aimodel.devset sample_data/devset4 --vectors builtin
+Run: python -m opachi.devset sample_data/devset4 --vectors builtin

@@ -5,4 +5,4 @@ each article's history. questions.json: 55 questions written before the model wa
 This was an untouched HOLDOUT when first scored: 29/45 answerable right, 9/10 declined, 4 answered wrongly.
 The code from before the real-text fixes scored the same 29/45 but answered 10 wrongly. Its misses have been
 read since, so it is a development set now.
-Run: python -m aimodel.devset sample_data/devset3 --misses
+Run: python -m opachi.devset sample_data/devset3 --misses

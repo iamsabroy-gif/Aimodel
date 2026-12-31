@@ -1,7 +1,7 @@
 import unittest
 
-from aimodel import ranking
-from aimodel.model import RANK_WEIGHTS_PATH, LearningModel, _learned_weights
+from opachi import ranking
+from opachi.model import RANK_WEIGHTS_PATH, LearningModel, _learned_weights
 
 DOC = ("Penguins are flightless birds that live in the Southern Hemisphere. "
        "Most penguins feed on krill, fish and squid. Some penguins are tall. "

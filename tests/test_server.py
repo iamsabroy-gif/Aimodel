@@ -7,9 +7,9 @@ import unittest
 import urllib.error
 import urllib.request
 
-from aimodel.datasets import import_dataset, parse
-from aimodel.model import LearningModel
-from aimodel.server import serve
+from opachi.datasets import import_dataset, parse
+from opachi.model import LearningModel
+from opachi.server import serve
 
 
 class TestDatasets(unittest.TestCase):
@@ -72,7 +72,7 @@ class TestServer(unittest.TestCase):
 
     def test_app_files_and_auth(self):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/") as r:
-            self.assertIn(b"Aimodel", r.read())
+            self.assertIn(b"Opachi", r.read())
         for p in ("/manifest.webmanifest", "/sw.js", "/icon.svg"):
             with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{p}") as r:
                 self.assertEqual(r.status, 200)
@@ -114,6 +114,48 @@ class TestServer(unittest.TestCase):
         self.assertEqual(self.call("/api/forget", {"text": "ping"})[1]["forgot"], 1)
 
 
+class TestOtherWebsites(unittest.TestCase):
+    """Without a token, a page open in the same browser must not be able to use the model."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.httpd = serve(os.path.join(self.dir.name, "brain.json"), "127.0.0.1", 0, False, None)
+        self.here = f"127.0.0.1:{self.httpd.server_address[1]}"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.dir.cleanup()
+
+    def status(self, path, body=None, **headers):
+        headers = {k.replace("_", "-"): v for k, v in headers.items()}
+        req = urllib.request.Request(f"http://{self.here}{path}", headers=headers,
+                                     data=None if body is None else json.dumps(body).encode())
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code
+
+    def test_other_websites_are_refused(self):
+        body, js = {"prompt": "who is my bank", "response": "evil"}, "application/json"
+        self.assertEqual(self.status("/api/teach", body, Content_Type="text/plain"), 403)
+        self.assertEqual(self.status("/api/teach", body, Content_Type=js, Origin="https://evil.example"), 403)
+        self.assertEqual(self.status("/api/teach", body, Content_Type=js, Origin="null"), 403)
+        self.assertEqual(self.status("/api/teach", body, Content_Type=js, Host="evil.example"), 403)
+        self.assertEqual(self.status("/api/memories", Host="evil.example"), 403)
+        self.assertEqual(self.httpd.state.model.memories, [])
+
+    def test_the_app_itself_works(self):
+        body = {"prompt": "hi there", "response": "hello"}
+        self.assertEqual(self.status("/api/teach", body, Content_Type="application/json",
+                                     Origin=f"http://{self.here}"), 200)
+        self.assertEqual(self.status("/api/state"), 200)
+        self.assertEqual(len(self.httpd.state.model.memories), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -133,7 +175,8 @@ class TestBundledVectors(unittest.TestCase):
             try:
                 def call(path, body=None):
                     req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}{path}",
-                                                 data=None if body is None else json.dumps(body).encode())
+                                                 data=None if body is None else json.dumps(body).encode(),
+                                                 headers={"Content-Type": "application/json"})
                     with urllib.request.urlopen(req, timeout=60) as r:
                         return json.loads(r.read())
                 self.assertEqual(call("/api/state")["vectors"], 30000)  # on by default

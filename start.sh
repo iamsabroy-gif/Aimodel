@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# One command: set everything up (first run only) and start the Aimodel app.
+# One command: set everything up (first run only) and start the Opachi app.
 #   ./start.sh            open it on this device, or on your phone with --phone
 #   ./start.sh --phone    let your phone on the same Wi-Fi connect (prints a link)
 # Any other options go to the server, e.g. ./start.sh --offline --port 9000
@@ -25,4 +25,4 @@ for a in "$@"; do
   if [ "$a" = "--phone" ]; then args="$args --host 0.0.0.0"; else args="$args $a"; fi
 done
 # shellcheck disable=SC2086
-exec "$PY" -m aimodel.server $args
+exec "$PY" -m opachi.server $args

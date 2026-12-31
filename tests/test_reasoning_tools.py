@@ -1,8 +1,8 @@
 import unittest
 
-from aimodel import LearningModel
-from aimodel.quantities import Quantities, find_names
-from aimodel.relations import Relations
+from opachi import LearningModel
+from opachi.quantities import Quantities, find_names
+from opachi.relations import Relations
 
 FACTS = [
     "Mount Everest is 8849 meters high.", "K2 is 8611 meters high.", "Mont Blanc is 4806 meters high.",
@@ -107,7 +107,7 @@ if __name__ == "__main__":
 
 class TestAnswerKinds(unittest.TestCase):
     def test_a_sentence_must_hold_the_kind_of_thing_asked_for(self):
-        from aimodel import verify
+        from opachi import verify
         self.assertEqual(verify.kind("When was the park created?"), "time")
         self.assertGreater(verify.fit("When was it built?", "It was built in 1889."), 0)
         self.assertLess(verify.fit("When was it built?", "It is made of iron."), 0)
@@ -146,14 +146,14 @@ class TestHuggingFaceConversion(unittest.TestCase):
     def test_chunks_stay_small_and_keep_paragraphs_whole(self):
         import os
         import tempfile
-        from aimodel import hf_convert
+        from opachi import hf_convert
         with tempfile.TemporaryDirectory() as d:
             names = hf_convert.write_chunks(d, "X", ["a" * 40, "b" * 40, "c" * 40], size=100)
             self.assertEqual(names, ["X_001.txt", "X_002.txt"])
             self.assertEqual(open(os.path.join(d, names[0])).read(), "a" * 40 + "\n\n" + "b" * 40)
 
     def test_answers_become_words_for_the_scorer(self):
-        from aimodel import hf_convert
+        from opachi import hf_convert
         self.assertEqual(hf_convert.words("Lymph Nodes"), ["lymph", "nodes"])
         self.assertEqual(hf_convert.squeeze("a   b \t c"), "a b c")
 
@@ -169,7 +169,7 @@ class TestLoadingSpeed(unittest.TestCase):
 
     def test_the_faster_network_update_still_learns(self):
         import numpy as np
-        from aimodel.neural import WordEmbeddings
+        from opachi.neural import WordEmbeddings
         net = WordEmbeddings(dim=16, seed=0)
         sents = [["cats", "eat", "fish"], ["dogs", "eat", "meat"], ["cats", "chase", "mice"]] * 40
         loss = net.train(sents, epochs=5)

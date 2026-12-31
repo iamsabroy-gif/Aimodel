@@ -2,8 +2,8 @@ import os
 import tempfile
 import unittest
 
-from aimodel import LearningModel
-from aimodel.smalltalk import INTENTS, PHRASES, render
+from opachi import LearningModel
+from opachi.smalltalk import INTENTS, PHRASES, render
 
 
 def model():
@@ -25,7 +25,7 @@ class TestGreetings(unittest.TestCase):
                              ("thank you so much", ["welcome", "happy", "anytime"]),
                              ("goodbye", ["goodbye", "see you", "take care"]),
                              ("nice to meet you", ["meet"]), ("sorry", ["problem", "okay"]),
-                             ("who are you?", ["aimodel"]), ("what can you do?", ["answer", "read"])]:
+                             ("who are you?", ["opachi"]), ("what can you do?", ["answer", "read"])]:
             reply = self.reply(m, text)
             self.assertIsNotNone(reply, text)
             self.assertTrue(any(w in reply.lower() for w in expect), (text, reply))

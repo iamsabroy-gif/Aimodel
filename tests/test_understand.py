@@ -1,7 +1,7 @@
 import unittest
 
-from aimodel.evaluation import benchmark_model
-from aimodel.understand import fix_typos, members_question, use_common_words
+from opachi.evaluation import benchmark_model
+from opachi.understand import fix_typos, members_question, use_common_words
 
 VOCAB = {"where", "were", "does", "the", "lorpan", "live", "seed", "seeds", "animals", "animal"}
 

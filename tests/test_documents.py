@@ -8,10 +8,10 @@ import unittest
 import urllib.request
 from unittest import mock
 
-from aimodel import documents
-from aimodel.documents import DocumentError, markdown_to_text, pdf_to_text, unwrap
-from aimodel.model import LearningModel
-from aimodel.server import serve
+from opachi import documents
+from opachi.documents import DocumentError, markdown_to_text, pdf_to_text, unwrap
+from opachi.model import LearningModel
+from opachi.server import serve
 
 HAVE_PYPDF = importlib.util.find_spec("pypdf") is not None
 
@@ -150,7 +150,8 @@ class TestUpload(unittest.TestCase):
 
     def post(self, body):
         req = urllib.request.Request(f"http://127.0.0.1:{self.httpd.server_address[1]}/api/dataset",
-                                     data=json.dumps(body).encode())
+                                     data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
 

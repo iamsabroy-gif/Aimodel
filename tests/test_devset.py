@@ -1,7 +1,7 @@
 import unittest
 
-from aimodel import devset
-from aimodel.model import LearningModel
+from opachi import devset
+from opachi.model import LearningModel
 
 
 class TestRealText(unittest.TestCase):
@@ -149,7 +149,7 @@ class TestPeople(unittest.TestCase):
         self.assertEqual(key, "temperature")
 
     def test_a_unit_at_the_end_of_a_sentence_is_not_an_abbreviation(self):
-        from aimodel.text import split_sentences
+        from opachi.text import split_sentences
         self.assertEqual(split_sentences("It rises to 3,776 m. Water boils there at a lower temperature."),
                          ["It rises to 3,776 m.", "Water boils there at a lower temperature."])
         self.assertEqual(len(split_sentences("Use a tool, e.g. a hammer, to do it.")), 1)

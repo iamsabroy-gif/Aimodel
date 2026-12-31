@@ -4,12 +4,12 @@ import sys
 import tempfile
 import unittest
 
-from aimodel import LearningModel
-from aimodel.evaluation import (CORRUPTIONS, GREETINGS, ITEMS, METRICS, NOT_GREETINGS, benchmark_model, change,
+from opachi import LearningModel
+from opachi.evaluation import (CORRUPTIONS, GREETINGS, ITEMS, METRICS, NOT_GREETINGS, benchmark_model, change,
                                 evaluate_all, format_history, format_report, history_path, judge, load_history,
                                 regression_index, run_benchmark, run_greetings, run_safety_check, save_run, show,
                                 status)
-from aimodel.sample_data import build_sample_model
+from opachi.sample_data import build_sample_model
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -191,7 +191,7 @@ class TestRunsAndHistory(unittest.TestCase):
         self.assertIn("Needs attention: Answers correct (below target), Questions mistaken for greetings (FAIL)", text)
 
     def test_a_trained_writer_adds_its_metrics(self):
-        from aimodel.transformer import CharTokenizer, TinyTransformer
+        from opachi.transformer import CharTokenizer, TinyTransformer
         model, _ = build_sample_model()
         model.writer = TinyTransformer.random(CharTokenizer.build(["abc"]), block_size=64)
         report = evaluate_all(model, None)
@@ -202,7 +202,7 @@ class TestRunsAndHistory(unittest.TestCase):
 class TestCommand(unittest.TestCase):
     def run_chat(self, *lines):
         with tempfile.TemporaryDirectory() as d:
-            out = subprocess.run([sys.executable, "-m", "aimodel", "--brain", os.path.join(d, "brain.json"),
+            out = subprocess.run([sys.executable, "-m", "opachi", "--brain", os.path.join(d, "brain.json"),
                                   "--offline"], input="\n".join(lines) + "\n/quit\n", text=True,
                                  capture_output=True, cwd=ROOT, timeout=300).stdout
             return out, os.listdir(d)

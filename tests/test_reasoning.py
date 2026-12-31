@@ -4,9 +4,9 @@ import unittest
 
 import numpy as np
 
-from aimodel import LearningModel
-from aimodel.ranker import FeedbackRanker
-from aimodel.reasoning import extract_fact, flip_person, head, isa_chain, state
+from opachi import LearningModel
+from opachi.ranker import FeedbackRanker
+from opachi.reasoning import extract_fact, flip_person, head, isa_chain, state
 
 FACTS = """Cats are mammals. Mammals are warm-blooded animals. Animals are living things.
 Snakes are not mammals.

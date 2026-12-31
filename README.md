@@ -1,15 +1,31 @@
-# Aimodel — a tiny AI that learns from you
+# Opachi — a tiny AI that learns from you
 
 A small AI model (Python 3.9+, only needs numpy) that starts knowing nothing and
 learns from **you**, from **your data**, and from **the internet**.
+
+Opachi was called Aimodel until December 2026 (the name joins Opus and Sabyasachi). The GitHub address and a few
+file names (`aimodel_settings.json`, `.aimodel_version`) keep the old name, and `python -m aimodel` still works.
+
+### Names and versions
+
+A model is named **Opachi-generation-size**, as models usually are (SmolLM2-135M, Llama-3.2-1B):
+
+- **Generation** is the writer's design: **1** is the original GPT-style writer, **2** the Llama-style one
+  (`train_writer --arch llama`). A new design is a new generation.
+- **Size** is the writer's parameter count, worked out from the writer you load, so it changes as you train
+  bigger ones: **0.2M** (`--size tiny`), **1M** (`small`), **3M** (`base`, the default), **6M** or **7M** (`large`).
+- Without a writer it is plain **Opachi** (answers worded by templates).
+
+So the default Kaggle writer is **Opachi-1-3M**, and a Llama-design one **Opachi-2-3M**. The app's title,
+`/writer`, `/stats` and the training output show the name of the one in use.
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-python3 -m aimodel                 # saves what it learns to brain.json (+ brain.neural.npz)
-python3 -m aimodel --offline       # never look things up on the web
-python3 -m aimodel --brain me.json # use a different brain file
+python3 -m opachi                 # saves what it learns to brain.json (+ brain.neural.npz)
+python3 -m opachi --offline       # never look things up on the web
+python3 -m opachi --brain me.json # use a different brain file
 ```
 
 ## Run it on a Mac (Apple silicon)
@@ -30,10 +46,10 @@ Chatting, studying, evaluating and using a trained writer need only Python 3.9+ 
    ```bash
    python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
    ```
-4. **Start it:** `python -m aimodel`. You should see `Loaded brain from brain.json ...` and a `you>` prompt.
+4. **Start it:** `python -m opachi`. You should see `Loaded brain from brain.json ...` and a `you>` prompt.
    Try `hello`, `My name is <you>`, `/teach <question> => <answer>`, `/read <a text file>` (drag the
    file into Terminal to paste its path), `/why`, `/quiz`, `/help`. Type `/quit` to leave.
-5. **Next time:** `cd ~/Aimodel && source .venv/bin/activate && python -m aimodel`. It saves as it goes
+5. **Next time:** `cd ~/Aimodel && source .venv/bin/activate && python -m opachi`. It saves as it goes
    (`brain.json` and `brain.neural.npz` in that folder); copy those files to back it up.
 6. **Use the writer you trained on Kaggle:** download `writer.npz` from your private Kaggle dataset
    "Aimodel starter writer", put it in the `Aimodel` folder and restart. It says
@@ -53,7 +69,7 @@ the environment). To start fresh, delete `brain.json`, `brain.neural.npz`, `brai
 **Training the writer on the Mac** needs PyTorch (`pip install torch`) and is the one heavy job:
 
 ```bash
-python -m aimodel.train_writer --data writer_data --size small --device mps
+python -m opachi.train_writer --data writer_data --size small --device mps
 ```
 
 - `--device mps` uses the Apple GPU. Without it, training uses the CPU, which is far slower: on a 4-core
@@ -94,9 +110,11 @@ small web app served by the model itself, so there is nothing extra to install (
 ```
 
 On Windows use `start.bat` / `start.bat --phone`. Or run it yourself:
-`python3 -m aimodel.server` (this device only, `http://127.0.0.1:8765`) or
-`python3 -m aimodel.server --host 0.0.0.0` (other devices on your Wi-Fi too).
+`python3 -m opachi.server` (this device only, `http://127.0.0.1:8765`) or
+`python3 -m opachi.server --host 0.0.0.0` (other devices on your Wi-Fi too).
 
+- **This device only** means just that: without a token the server refuses requests that come from other websites or
+  other addresses. Scripts must send `Content-Type: application/json`.
 - **On the phone itself (Android):** run it in Termux (see *Run it on Android*), then open
   `http://127.0.0.1:8765` in Chrome and choose **Add to Home screen**.
 - **From a computer to your phone:** use `--host 0.0.0.0`. It prints a link with a private access token,
@@ -135,7 +153,7 @@ when nothing is running, brings in the new code and restarts. Switch it off if y
 
 ## Run it on Kaggle
 
-**Easiest:** import `notebooks/aimodel_on_kaggle.ipynb` (Kaggle: **Create → New Notebook →
+**Easiest:** import `notebooks/opachi_on_kaggle.ipynb` (Kaggle: **Create → New Notebook →
 File → Import Notebook**, paste this repo's GitHub link or upload the file), set it **Private**,
 turn **Internet** on, and **Run all**. It gets the code, brings back your saved brain, checks that
 everything works (including a toy training run), and has switches to chat (`CHAT = True`) and to
@@ -147,7 +165,7 @@ Create a notebook and turn **Internet on** (Session options). Then:
 !git clone -b main https://github.com/iamsabroy-gif/Aimodel.git
 %cd Aimodel
 
-from aimodel.cli import main                # interactive chat; /quit to stop
+from opachi.cli import main                # interactive chat; /quit to stop
 main(["--brain", "/kaggle/working/brain.json"])
 ```
 
@@ -172,6 +190,37 @@ When you type something, it:
 4. **Looks things up:** for a question it can't answer, it reads Wikipedia
    and tries again (if web lookups are on).
 5. **Asks you:** if it still doesn't know, you teach it.
+
+### Everyday requests
+
+Besides questions, it handles four everyday kinds of request, using only what it has read. Every sentence of
+the reply is one it read (sometimes with "she" spelled out as the name), so nothing is made up, and it says it
+doesn't know when it has nothing to go on. Tap **Why?** to see which sentences it used.
+
+| Ask | What it does |
+|---|---|
+| "Who was Marie Curie?" then "Where was she born?", "What about Venus?" | **Follow-ups:** "she/he" means the person just talked about, "it/its" the thing; "What about X?" asks the last question again about X. The **Why?** list says what it took them to mean. |
+| "Compare Mars and Venus", "What is the difference between A and B?", "A vs B" | **Compares:** what each one is, then the sentences about the same thing side by side (size, length of a day...). "Which is bigger, A or B?" works out the answer from the numbers. |
+| "Summarise the article about honeybees", "...the Mars article in two sentences", "Summarise this" | **Summarises** one of your documents: its opening sentence and the ones that share the most with the rest, in their order (three unless you say). |
+| "Explain how bees make honey", "Explain the waggle dance to a child", "Tell me about Olympus Mons" | **Explains:** a how/why question, or what it read about the topic, leading with what it is and does rather than its history. "To a child" or "simply" picks fewer, shorter sentences. |
+
+With web lookups on, a comparison or explanation of something it hasn't read looks each thing up on Wikipedia
+first; a summary is always of your own documents. It still can't write poems or stories, or translate.
+
+Two test sets check these, written as one conversation each: `sample_data/everyday` (built against) and
+`sample_data/everyday2` (a holdout written before the skills, never used to tune them):
+
+| | before | now |
+|---|---|---|
+| everyday (built against) | 12 of 23 right, 1 wrong | 23 of 23, 0 wrong |
+| everyday2 (holdout) | 13 of 22 right, 3 wrong | 18 of 22, 2 wrong |
+
+Both declined all 5 requests they should (a poem, a translation, things never read). The existing sets scored
+the same or better.
+
+Sums, unit conversions and short number stories ("Tom has 5 apples and buys 3 more...") are worked out exactly by
+code, not guessed. A story it can't follow for certain is declined. If you taught it an answer to exactly the same
+question (`/teach what is 9/11? => ...`), your answer wins over the calculator.
 
 ### Greetings and small talk
 
@@ -268,6 +317,13 @@ question -> memory, facts, reasoning, study -> evidence -> [ transformer writes 
 - **It reads instead of reciting.** During training, names in the examples are
   randomly swapped for made-up words (consistently in question, evidence and
   answer). Memorising never pays, so it learns to copy facts *from the evidence*.
+- **It can only write allowed words** (`writer.WordGuard`). While it writes, any piece of text that would
+  make a word the check below rejects is skipped, and it takes its next choice instead. So it can't misspell a
+  name ("Stest" for "Sest"), a capital in mid-sentence must be a name from the question or evidence, and a word
+  can't follow itself. On the starter data (two short CPU runs), this raised the held-out answers that pass the
+  full check from 40% to 86% (gpt) and 64% to 94% (llama). With names it had never seen, they rose from 0% to 12%
+  and 2% to 32%. It still has to learn to *read* names, so training matters as much as before.
+  `write(..., limit_words=False)` turns it off.
 - **Every draft is checked before you see it** (`writer.check_draft`). It is rejected, and the
   template answer used instead, unless: every meaningful word is in the question or the evidence;
   nothing is repeated; every statement, read as a fact (subject, verb, object, yes/no), is backed by
@@ -275,26 +331,38 @@ question -> memory, facts, reasoning, study -> evidence -> [ transformer writes 
   for "whales are not fish"); a yes/no answer says the same yes or no as the template; and nothing
   important is left out. `/why` says which writer worded the answer, or why a draft was rejected.
   This is a guard against the failures I found while testing, not a proof of correctness.
-- **The model** (`transformer.py`): token and position embeddings, then layers of
-  masked multi-head self-attention and a feed-forward network, each with layer
-  norm and a residual connection, then a softmax over the vocabulary. It writes one
-  token at a time and caches past keys and values so each new token is cheap.
+- **The model** (`transformer.py`): token embeddings, then layers of masked self-attention and a
+  feed-forward network, each with a normalisation and a residual connection, then a softmax over the
+  vocabulary. It writes one token at a time and caches past keys and values so each new token is cheap.
+  There are two designs, chosen with `train_writer --arch`:
+
+  | | `--arch gpt` (default) | `--arch llama` |
+  |---|---|---|
+  | Like | GPT-2 (2019) | today's small open models (SmolLM2, Qwen3) |
+  | Word positions | a learned table | rotary positions (RoPE) |
+  | Normalisation | LayerNorm | RMSNorm |
+  | Feed-forward | GELU | gated SwiGLU |
+  | Attention | every head has its own keys and values | heads share them (grouped-query), a smaller cache |
+  | Biases | yes | none |
+
+  A writer keeps its design when you `--resume` it, and writers trained before this option are `gpt`.
+  The design alone doesn't make it a large language model: size and training data matter far more.
 
 **Train it on Kaggle (gradually):**
 
-1. In Aimodel: `/export` creates a `writer_data` folder.
+1. In Opachi: `/export` creates a `writer_data` folder.
 2. On Kaggle: **Create → New Dataset**, upload the folder's files, keep it **Private**.
-3. Easiest: use `notebooks/aimodel_on_kaggle.ipynb` (step 6, `TRAIN = True`, GPU on); it
+3. Easiest: use `notebooks/opachi_on_kaggle.ipynb` (step 6, `TRAIN = True`, GPU on); it
    exports from your brain itself, so there is no dataset to upload. Or use
    `notebooks/train_writer_on_kaggle.ipynb` with your exported dataset added as an input,
    the **GPU** and **Internet** on, then **Run all**.
-4. Download `writer.npz` and in Aimodel type `/writer load writer.npz`.
+4. Download `writer.npz` and in Opachi type `/writer load writer.npz`.
 5. Later, after teaching it more: export again and train with
    `--resume writer.npz` so it keeps what it already learned.
 
 **Starter data.** `sample_data/` holds a ready-made training set in exactly the format `/export`
 writes (about 790 examples: animals, countries, causes, how-tos, Python, 40 made-up people, and
-examples of `/bad` corrections). Rebuild it with `python -m aimodel.sample_data --out sample_data`.
+examples of `/bad` corrections). Rebuild it with `python -m opachi.sample_data --out sample_data`.
 A writer trained on it learns the *skill* of wording an answer from evidence; the facts are only
 examples. Your own `/export` data teaches it your wording.
 
@@ -341,7 +409,7 @@ fix was training that swaps nearly every name for a made-up or different word, s
 
 ## Checking it on real text
 
-The built-in benchmark uses a made-up world, so it flatters the model. `python -m aimodel.devset <folder>` scores it on
+The built-in benchmark uses a made-up world, so it flatters the model. `python -m opachi.devset <folder>` scores it on
 real Wikipedia introductions and `--misses` lists what it got wrong (add `--vectors builtin` to use word vectors;
 the scorer starts from a blank model, so they are off unless you ask). There are seven sets in `sample_data/devset`
 to `devset7` (about 50 questions each, written before the model was run; about 10 of each are unanswerable and should
@@ -371,8 +439,8 @@ devset6 scored 38/48 before its misses were read; devset7's misses are left unre
 When a question comes in, the model finds up to 60 candidate sentences and scores each on fifteen features: how well
 the words and meanings match, how much of the question it covers (and of the part that matters), whether it is the
 text's opening or a definition, whether it states a location or a manner when asked "where" or "how", and so on.
-The first scoring was set by hand. It is now learned: `python -m aimodel.ranking sample_data/devset ...` fits the
-weights so that the sentence holding the answer ranks first, and saves them to `aimodel/data/rank_weights.json`.
+The first scoring was set by hand. It is now learned: `python -m opachi.ranking sample_data/devset ...` fits the
+weights so that the sentence holding the answer ranks first, and saves them to `opachi/data/rank_weights.json`.
 The hand-made score is still what decides how sure the model is, so what it answers and what it declines are
 unchanged. Your 👍/👎 still adjusts the ranking on top of this.
 
@@ -392,8 +460,8 @@ could be over-weighted, which is why weights are capped.
 ## Word vectors
 
 Word vectors are lists of numbers, one per word, learned by others from billions of words, so that words with
-similar meanings get similar lists. Aimodel ships 30,000 common words (GloVe 6B, 50 dimensions, 3 MB, public
-domain; see `aimodel/data/`). They are **on by default** for the terminal chat and the app, and are not copied into
+similar meanings get similar lists. Opachi ships 30,000 common words (GloVe 6B, 50 dimensions, 3 MB, public
+domain; see `opachi/data/`). They are **on by default** for the terminal chat and the app, and are not copied into
 your brain files. Turn them off with `/vectors off` or the **Brain → Use word vectors** switch (the choice is
 remembered); `/vectors builtin` turns them back on. They are used two ways: to compare a question with whole sentences by
 meaning, and to widen a question word by up to 3 very close words. Letting them widen question words more freely
@@ -405,7 +473,7 @@ let wrong sentences in (answers it should have declined), so that is kept tight.
 
 ## Evaluating it from time to time
 
-`/evaluate` (or `python -m aimodel.evaluation --brain brain.json`) runs one standard scorecard. It keeps a
+`/evaluate` (or `python -m opachi.evaluation --brain brain.json`) runs one standard scorecard. It keeps a
 history next to your brain (`brain.eval.json`), compares each run with the last one, and marks
 anything that got worse. Nothing in it changes your brain: no learning, no web, same questions in the
 same order every time, so a difference between two runs is real.
@@ -525,6 +593,33 @@ ai> To answer 'Is a cat a living thing?' I used:
   4. [reasoning] Chained 3 facts: cat -> mammal -> animal -> thing
 ```
 
+## How it compares with small chat models
+
+Measured on 2026-12-31 on a 4-core cloud computer: the clean holdout `devset7` (five Wikipedia articles, 47
+questions they answer and 10 they don't), with every article given to each model. The chat models were told to
+answer only from the articles and to say "I don't know" otherwise, and were graded by the same rule as Opachi.
+
+| | Opachi (word vectors on) | SmolLM2-135M-Instruct | Qwen3-0.6B |
+|---|---|---|---|
+| Answerable questions right | **42 of 47** | 31–32 of 47 | 35 of 47 |
+| Wrong answers | **0** | 15–16 | 7 |
+| Unanswerable questions declined | 8 of 10 | 0 of 10 | **9 of 10** |
+| Time per answer | **about 10 ms** | 4–7 s | 10–21 s |
+| Memory | **about 70 MB** | about 1.2 GB | about 4.7 GB |
+
+On devset3, Opachi's weakest set, it scored 35 of 45 with 7 wrong; SmolLM2 scored 20 of 45 with 25 wrong. The
+grader checks for the expected words, which is strict in places ("E=mc²" did not count), so the chat models may be
+a point or two better than shown. SmolLM2's declines were real failures: it invented a burial city, a bread price
+and a visitor count.
+
+**On answering from your own documents, it is ahead of these small chat models: more right, far fewer made up,
+and hundreds of times faster.** Outside that it is behind. Given ten everyday requests, Opachi first did 2 (a
+lookup and a percentage). With the everyday requests above it does 4 offline (adding the summary and the
+comparison) and 6 with web lookups on (adding "the capital of Japan is Tokyo" and "Jupiter is about eleven times
+wider than the Earth"). It still can't write a poem or translate, and "Where was he born?" got "German-born" because
+the article never names the town. SmolLM2 attempted all ten, fluently but often wrongly ("the capital of Japan is
+Kyoto", "15% of 80 is 15", Jupiter and Kilimanjaro "are both volcanoes in Africa").
+
 ## Limits (honestly)
 
 This is a *small* model that runs on a phone. Its explanations are built from
@@ -539,7 +634,7 @@ let it read the web, load pretrained vectors, and give `/good` / `/bad` feedback
 ## Use it from code
 
 ```python
-from aimodel import LearningModel
+from opachi import LearningModel
 
 m = LearningModel.load("brain.json")
 m.read("notes.txt")                          # your data

@@ -7,8 +7,8 @@ import unittest
 import urllib.error
 import urllib.parse
 
-from aimodel import LearningModel
-from aimodel.reports import run_user_quiz
+from opachi import LearningModel
+from opachi.reports import run_user_quiz
 
 NOTES = ("Cats are mammals. Mammals are warm-blooded animals. Animals are living things. "
          "Rex is a golden retriever. Plants absorb light primarily using the pigment chlorophyll.")
