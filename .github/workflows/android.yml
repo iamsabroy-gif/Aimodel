@@ -56,12 +56,14 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
+          export ANDROID_AVD_HOME=$HOME/avd && mkdir -p "$ANDROID_AVD_HOME"  # both tools must agree on this
           image="system-images;android-${{ matrix.android }};google_apis;x86_64"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager emulator platform-tools "$image" > /dev/null
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_4
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' \
+            || { tail -30 emulator.log; exit 1; }
           adb shell settings put global window_animation_scale 0
           sleep 15
       - name: Use the app
