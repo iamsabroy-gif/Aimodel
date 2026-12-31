@@ -1,4 +1,4 @@
-"""Score the model on real text it was not built around: `python -m aimodel.devset [folder]`.
+"""Score the model on real text it was not built around: `python -m opachi.devset [folder]`.
 
 The folder holds .txt articles and a questions.json of [skill, question, wanted words, options] rows
 (the same shape as the built-in benchmark). Questions with wanted=null should be declined.

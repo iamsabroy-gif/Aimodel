@@ -10,8 +10,8 @@ import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from aimodel.server import AppState
-from aimodel.updater import VERSION_FILE, UpdateError, Updater
+from opachi.server import AppState
+from opachi.updater import VERSION_FILE, UpdateError, Updater
 
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
        "GIT_COMMITTER_EMAIL": "t@t", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
@@ -182,7 +182,7 @@ class TestAppUpdates(unittest.TestCase):
 
 class FakeGitHub(BaseHTTPRequestHandler):
     sha = "abc1234def5678"
-    files = {"app.txt": b"new", "aimodel/x.py": b"print(1)"}
+    files = {"app.txt": b"new", "opachi/x.py": b"print(1)"}
 
     def log_message(self, *a):
         pass
@@ -230,7 +230,7 @@ class TestDownloadedCopy(unittest.TestCase):
         self.assertTrue(self.updater.apply()["updated"])
         with open(os.path.join(self.root, "app.txt"), "rb") as f:
             self.assertEqual(f.read(), b"new")
-        self.assertTrue(os.path.exists(os.path.join(self.root, "aimodel", "x.py")))
+        self.assertTrue(os.path.exists(os.path.join(self.root, "opachi", "x.py")))
         with open(os.path.join(self.root, "brain.json")) as f:
             self.assertEqual(f.read(), '{"mine": true}')  # your brain is not in the ZIP
         self.assertEqual(self.updater.current()["commit"], "abc1234")
@@ -241,13 +241,13 @@ class TestDownloadedCopy(unittest.TestCase):
     def test_a_project_inside_a_repo_subfolder_is_unpacked_at_the_root(self):
         old = FakeGitHub.files
         FakeGitHub.files = {"README.md": b"repo readme", "Aimodel/app.txt": b"new",
-                            "Aimodel/aimodel/x.py": b"print(1)"}
+                            "Aimodel/opachi/x.py": b"print(1)"}
         try:
             self.updater.check()
             self.assertTrue(self.updater.apply()["updated"])
         finally:
             FakeGitHub.files = old
-        self.assertTrue(os.path.exists(os.path.join(self.root, "aimodel", "x.py")))
+        self.assertTrue(os.path.exists(os.path.join(self.root, "opachi", "x.py")))
         self.assertTrue(os.path.exists(os.path.join(self.root, "app.txt")))
         self.assertFalse(os.path.exists(os.path.join(self.root, "Aimodel", "app.txt")))
         self.assertFalse(os.path.exists(os.path.join(self.root, "README.md")))  # outside the project folder

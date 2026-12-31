@@ -7,9 +7,9 @@ import unittest
 import urllib.error
 import urllib.request
 
-from aimodel.datasets import import_dataset, parse
-from aimodel.model import LearningModel
-from aimodel.server import serve
+from opachi.datasets import import_dataset, parse
+from opachi.model import LearningModel
+from opachi.server import serve
 
 
 class TestDatasets(unittest.TestCase):
@@ -72,7 +72,7 @@ class TestServer(unittest.TestCase):
 
     def test_app_files_and_auth(self):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/") as r:
-            self.assertIn(b"Aimodel", r.read())
+            self.assertIn(b"Opachi", r.read())
         for p in ("/manifest.webmanifest", "/sw.js", "/icon.svg"):
             with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{p}") as r:
                 self.assertEqual(r.status, 200)

@@ -226,6 +226,24 @@ def _rotate(x, cos, sin):
     return x * cos + np.concatenate([-x[..., half:], x[..., :half]], axis=-1) * sin
 
 
+NAME = "Opachi"
+GENERATIONS = {"gpt": 1, "llama": 2}  # a new design is a new generation
+
+
+def size_label(n_params: int) -> str:
+    """How model sizes are usually written: 229,696 -> 0.2M, 2,755,008 -> 3M, 135 million -> 135M, 1.2 billion -> 1.2B."""
+    if n_params >= 999_500_000:
+        v = n_params / 1e9
+        return (f"{v:.1f}".rstrip("0").rstrip(".") if v < 10 else f"{v:.0f}") + "B"
+    v = n_params / 1e6
+    return (f"{v:.1f}" if v < 0.95 else f"{v:.0f}") + "M"
+
+
+def model_name(arch: str, n_params: int) -> str:
+    """Name-generation-size, the way models are named (like SmolLM2-135M): Opachi-2-3M."""
+    return f"{NAME}-{GENERATIONS.get(arch, 0)}-{size_label(n_params)}"
+
+
 def _softmax(x, axis: int = -1):
     x = x - x.max(axis=axis, keepdims=True)
     e = np.exp(x)
@@ -242,7 +260,7 @@ class TinyTransformer:
         self.meta = meta or {}
         self.arch = config.get("arch", "gpt")
         if self.arch not in ("gpt", "llama"):
-            raise ValueError(f"unknown writer design {self.arch!r}: this copy of Aimodel may be too old for it")
+            raise ValueError(f"unknown writer design {self.arch!r}: this copy of Opachi may be too old for it")
         self.n_layer, self.n_head = config["n_layer"], config["n_head"]
         self.d = config["d_model"]
         self.block = config["block_size"]
@@ -256,6 +274,11 @@ class TinyTransformer:
     @property
     def n_params(self) -> int:
         return int(sum(v.size for k, v in self.w.items()))
+
+    @property
+    def name(self) -> str:
+        """Worked out from what it is, so it changes as the writer grows: Opachi-1-3M, Opachi-2-3M..."""
+        return model_name(self.arch, self.n_params)
 
     # ------------------------------------------------------------- one layer
     def _norm(self, x: np.ndarray, name: str) -> np.ndarray:

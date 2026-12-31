@@ -1,4 +1,4 @@
-"""Keep this copy of Aimodel up to date with what was pushed to GitHub.
+"""Keep this copy of Opachi up to date with what was pushed to GitHub.
 
 Two ways, chosen by how it was installed:
   * git      a clone (git clone ...): fetch, then fast-forward only. Never merges or overwrites your changes.
@@ -20,13 +20,18 @@ import urllib.error
 import urllib.request
 import zipfile
 
-REPO = os.environ.get("AIMODEL_REPO", "iamsabroy-gif/Aimodel")
-BRANCH = os.environ.get("AIMODEL_BRANCH", "main")
-API_URL = os.environ.get("AIMODEL_API_URL", f"https://api.github.com/repos/{REPO}/commits/{BRANCH}")
-ZIP_URL = os.environ.get("AIMODEL_ZIP_URL", f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}")
+def env(name: str, default: str) -> str:
+    """A setting from OPACHI_<name>, or from AIMODEL_<name> as it was called before the rename."""
+    return os.environ.get("OPACHI_" + name, os.environ.get("AIMODEL_" + name, default))
+
+
+REPO = env("REPO", "iamsabroy-gif/Aimodel")
+BRANCH = env("BRANCH", "main")
+API_URL = env("API_URL", f"https://api.github.com/repos/{REPO}/commits/{BRANCH}")
+ZIP_URL = env("ZIP_URL", f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}")
 MAX_ZIP = 120_000_000
-VERSION_FILE = ".aimodel_version"
-UA = {"User-Agent": "Aimodel-updater"}
+VERSION_FILE = ".aimodel_version"  # kept from before the rename: copies already have it
+UA = {"User-Agent": "Opachi-updater"}
 
 
 class UpdateError(Exception):
@@ -183,9 +188,9 @@ class Updater:
             raise UpdateError("The download wasn't a valid ZIP file.") from None
         names = [n for n in archive.namelist() if n and not n.endswith("/")]
         top = names[0].split("/")[0] + "/" if names else ""
-        # The project may sit in a subfolder of the repo (Aimodel/aimodel/...): unpack just that folder.
-        sub = SUBDIR if any(n.startswith(top + SUBDIR + "aimodel/") for n in names) else ""
-        staged = tempfile.mkdtemp(prefix="aimodel-update-")
+        # The project may sit in a subfolder of the repo (Opachi/opachi/...): unpack just that folder.
+        sub = SUBDIR if any(n.startswith(top + SUBDIR + "opachi/") for n in names) else ""
+        staged = tempfile.mkdtemp(prefix="opachi-update-")
         try:
             for name in names:  # unpack to a scratch folder first: nothing changes unless it all unpacks
                 rel = name[len(top):] if name.startswith(top) else name

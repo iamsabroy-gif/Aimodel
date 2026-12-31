@@ -61,7 +61,7 @@ Your own transformer (the writer, trained on Kaggle):
 Neural network:
   /train [epochs]                 give the network extra practice on all I know
   /similar <word>                 words the network thinks mean something similar
-  /vectors builtin                use the small set of word vectors that ships with Aimodel (on by default)
+  /vectors builtin                use the small set of word vectors that ships with Opachi (on by default)
   /vectors off                    stop using word vectors
   /vectors <file> [max words]     load pretrained word vectors (GloVe/fastText .txt)
 
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> None:
     if model.writer is None and os.path.exists(sibling):  # a writer you trained, next to your brain
         try:
             net = model.load_writer(sibling)
-            print(f"Using your trained writer ({net.n_params:,} parameters) from {sibling}.")
+            print(f"Using your trained writer {net.name} ({net.n_params:,} parameters) from {sibling}.")
         except (OSError, ValueError, KeyError) as e:
             print(f"(Found {sibling} but couldn't load it: {e})")
     online = not args.offline
@@ -291,7 +291,7 @@ def main(argv: list[str] | None = None) -> None:
                       f"lines of text to {info['folder']}/")
                 print("    " + ", ".join(f"{n} {k}" for k, n in info["by kind"].items()))
                 print("    It holds your private notes: upload it to Kaggle as a PRIVATE dataset and")
-                print("    train with: python -m aimodel.train_writer --data <folder> --out writer.npz")
+                print("    train with: python -m opachi.train_writer --data <folder> --out writer.npz")
             elif cmd == "/writer":
                 parts = arg.split(maxsplit=1)
                 if parts and parts[0] == "load" and len(parts) == 2:
@@ -301,7 +301,7 @@ def main(argv: list[str] | None = None) -> None:
                         print(f"ai> I couldn't load that writer: {e}")
                         continue
                     rate = net.meta.get("grounded_rate")
-                    print(f"ai> Loaded a writer with {net.n_params:,} parameters, trained "
+                    print(f"ai> Loaded {net.name}, a writer with {net.n_params:,} parameters, trained "
                           f"{net.meta.get('trained_steps', '?')} steps"
                           + (f"; {rate:.0%} of its test answers passed the evidence check." if rate is not None else "."))
                     print("    Its drafts are checked against the evidence; failing ones fall back to my templates.")
@@ -313,7 +313,7 @@ def main(argv: list[str] | None = None) -> None:
                           "conversations to train a transformer on: /export, then train on Kaggle.")
                 else:
                     used = sum(1 for e in model.answer_log if e.get("by") == "transformer")
-                    print(f"ai> Writer: transformer with {model.writer.n_params:,} parameters "
+                    print(f"ai> Writer: {model.writer.name}, a transformer with {model.writer.n_params:,} parameters "
                           f"({'on' if model.writer_enabled else 'off'}), trained "
                           f"{model.writer.meta.get('trained_steps', '?')} steps on "
                           f"{model.writer.meta.get('trained_on', '?')}. It worded {used} of my last "

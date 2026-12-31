@@ -1,7 +1,7 @@
 import unittest
 
-from aimodel import LearningModel
-from aimodel.mathsolver import solve
+from opachi import LearningModel
+from opachi.mathsolver import solve
 
 
 class TestMathSolver(unittest.TestCase):
@@ -79,7 +79,7 @@ class TestMathSolver(unittest.TestCase):
 
 class TestStories(unittest.TestCase):
     def test_simple_stories_are_worked_out(self):
-        from aimodel.wordproblems import solve_story
+        from opachi.wordproblems import solve_story
         for text, answer in [
             ("Tom has 5 apples and buys 3 more. How many apples does he have now?", "8"),
             ("Tom has 5 apples. He eats 2. How many apples are left?", "3"),
@@ -103,7 +103,7 @@ class TestStories(unittest.TestCase):
             self.assertEqual((solve_story(text) or {}).get("answer"), answer, text)
 
     def test_unclear_stories_are_not_guessed(self):
-        from aimodel.wordproblems import solve_story
+        from opachi.wordproblems import solve_story
         for text in ["Tom has 5 apples and 3 oranges. How many apples does he have?",
                      "Tom has 5 apples. He does something with 2. How many are left?",
                      # somebody else's, or something else
@@ -145,14 +145,14 @@ class TestStories(unittest.TestCase):
 
 class TestUnits(unittest.TestCase):
     def test_conversions(self):
-        from aimodel.units import convert
+        from opachi.units import convert
         for text, answer in [("convert 5 km to miles", "3.10686 miles"), ("how many meters in 3 km?", "3000 meters"),
                              ("how many minutes are in 2 hours", "120 minutes"), ("what is 12 inches in feet", "1 feet"),
                              ("100 degrees celsius to fahrenheit", "212 fahrenheit"), ("two hours in minutes", "120 minutes")]:
             self.assertEqual(convert(text)["answer"], answer, text)
 
     def test_things_that_are_not_conversions(self):
-        from aimodel.units import convert
+        from opachi.units import convert
         for text in ["5 km in France", "convert 5 kg to meters", "how many days in a year", "hello"]:
             self.assertIsNone(convert(text), text)
 

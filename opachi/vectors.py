@@ -60,7 +60,7 @@ class PretrainedVectors:
 
     @classmethod
     def builtin(cls) -> "PretrainedVectors | None":
-        """The small set that ships with Aimodel (GloVe 6B, 50 dimensions), or None if it is missing."""
+        """The small set that ships with Opachi (GloVe 6B, 50 dimensions), or None if it is missing."""
         return cls.load(BUILTIN)
 
     def similar(self, word: str, k: int = 15) -> list[tuple[str, float]]:

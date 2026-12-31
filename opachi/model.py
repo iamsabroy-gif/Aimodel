@@ -158,7 +158,7 @@ def _amount_pattern(text: str):
 
 
 # The first set gives the old hand-made score: it still decides how sure an answer is. The learned weights
-# (aimodel/ranking.py, saved in aimodel/data/rank_weights.json) decide the order of the sentences.
+# (opachi/ranking.py, saved in opachi/data/rank_weights.json) decide the order of the sentences.
 DEFAULT_RANK_WEIGHTS = {"base": 1.0, "pos0": 0.1, "definition": 0.1, "about": 0.1, "intro": -0.3,
                         "where": 0.15, "how": 0.15, "bonus": 1.0}
 RANK_WEIGHTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "rank_weights.json")
@@ -195,7 +195,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
         self.neural = WordEmbeddings(seed=seed or 0)
         self.ranker = FeedbackRanker(seed=seed or 0)
         self.pretrained: PretrainedVectors | None = None
-        # Which word vectors a saved brain uses: "builtin" (ships with Aimodel, not stored in the brain),
+        # Which word vectors a saved brain uses: "builtin" (ships with Opachi, not stored in the brain),
         # "custom" (your own file, stored beside the brain) or "off". Only load() acts on it.
         self.vectors_mode = "builtin"
         self.fetch = web.http_get  # swap out in tests to avoid the network
@@ -568,7 +568,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
         return len(self.pretrained)
 
     def load_builtin_vectors(self) -> int:
-        """Use the word vectors that ship with Aimodel. Returns how many words, or 0 if the file is missing."""
+        """Use the word vectors that ship with Opachi. Returns how many words, or 0 if the file is missing."""
         vectors = PretrainedVectors.builtin()
         if vectors is None:
             return 0
@@ -749,7 +749,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
                 c["fit"] = verify.fit(text, self.knowledge[c["i"]]["text"], asked)
                 c["order"] += FIT_WEIGHT * RANK_SCALE * c["fit"]
                 c["score"] += FIT_SCORE * c["fit"]
-        if self._candidate_log is not None:  # for measuring the ranking (see aimodel/ranking_test.py)
+        if self._candidate_log is not None:  # for measuring the ranking (see opachi/ranking_test.py)
             self._candidate_log.append({"question": text, "candidates": list(cands)})
 
         cands.sort(key=lambda c: -c["order"])
@@ -1316,9 +1316,15 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
         return {"word network": word, "feedback network": feedback,
                 "transformer writer": writer, "total": word + feedback + writer}
 
+    def model_name(self) -> str:
+        """Opachi, plus the generation and size of the writer it uses (Opachi-2-3M), if it has one."""
+        from .transformer import NAME
+        return self.writer.name if self.writer is not None and self.writer_enabled else NAME
+
     def stats(self) -> dict:
         counts = self.parameter_counts()
         return {
+            "name": self.model_name(),
             "parameters (total)": (f"{counts['total']:,} = word network {counts['word network']:,}"
                                    f" + feedback network {counts['feedback network']:,}"
                                    f" + transformer writer {counts['transformer writer']:,}"),

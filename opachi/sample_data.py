@@ -4,7 +4,7 @@ Your real training data comes from your own chats (`/export`). Until you have
 enough of those, this builds a clean, general dataset in exactly the same format
 so you can train a first writer and see the whole pipeline work:
 
-    python -m aimodel.sample_data --out sample_data
+    python -m opachi.sample_data --out sample_data
 
 It teaches a model simple facts (animals, countries, science, how-tos, Python,
 a made-up person's notes), then lets the model answer practice questions in
@@ -311,7 +311,7 @@ def build_sample_model(seed: int = 0) -> tuple[LearningModel, list[str]]:
     return m, questions
 
 
-ABOUT = """Starter training data for the Aimodel writer (a tiny transformer).
+ABOUT = """Starter training data for the Opachi writer (a tiny transformer).
 
 writer_data.jsonl  one example per line: question, evidence (the sentences the answer
                    is built from), answer, weight and kind. `kind` is practice (questions
@@ -322,8 +322,8 @@ corpus.txt         every sentence the model read, for language practice.
 The facts are generic samples (animals, countries, science, how-tos, Python, a made-up
 person plus 40 more made-up people), not your data. A writer trained on this learns to word answers
 from evidence.
-Train with:  python -m aimodel.train_writer --data sample_data --out writer.npz
-Rebuild with: python -m aimodel.sample_data --out sample_data
+Train with:  python -m opachi.train_writer --data sample_data --out writer.npz
+Rebuild with: python -m opachi.sample_data --out sample_data
 """
 
 

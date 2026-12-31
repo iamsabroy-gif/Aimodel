@@ -1,5 +1,5 @@
 // Keeps the app shell available offline; the model itself always answers from the server.
-const CACHE = "aimodel-shell-v1";
+const CACHE = "opachi-shell-v1";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

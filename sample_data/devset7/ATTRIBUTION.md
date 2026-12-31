@@ -5,4 +5,4 @@ authors are listed in each article's history. questions.json: 57 questions writt
 Scored ONCE with the code after the devset6 fixes: 35/47 answerable right, 2 wrong, 10/10 declined without word
 vectors; 38/47, 1 wrong, 8/10 with them. The code before those fixes scored 30/47 and 34/47 on the same set.
 Its misses have NOT been read, so this is a clean holdout: do not tune against it, and say so if you read them.
-Run: python -m aimodel.devset sample_data/devset7 [--vectors builtin]
+Run: python -m opachi.devset sample_data/devset7 [--vectors builtin]

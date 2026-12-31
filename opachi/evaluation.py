@@ -1,6 +1,6 @@
 """The standard scorecard: the same fixed tests, run from time to time.
 
-    python -m aimodel.evaluation --brain brain.json        (or /evaluate in the chat)
+    python -m opachi.evaluation --brain brain.json        (or /evaluate in the chat)
 
 Two kinds of metric, and the difference matters:
 

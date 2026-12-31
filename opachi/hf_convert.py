@@ -1,14 +1,14 @@
 """Turn Hugging Face datasets into files this app can read (it cannot read Parquet).
 
-    python -m aimodel.hf_convert sciq              --out hf_data
-    python -m aimodel.hf_convert squad             --out hf_data --limit 20
-    python -m aimodel.hf_convert simple-wikipedia  --out hf_data --limit 60
-    python -m aimodel.hf_convert simple-wikipedia  --out hf_data --titles starter     # ~140 broad topics
-    python -m aimodel.hf_convert simple-wikipedia  --out hf_data --titles "Moon,Tea,Bicycle"
-    python -m aimodel.hf_convert tinystories       --out hf_data --limit 3
+    python -m opachi.hf_convert sciq              --out hf_data
+    python -m opachi.hf_convert squad             --out hf_data --limit 20
+    python -m opachi.hf_convert simple-wikipedia  --out hf_data --limit 60
+    python -m opachi.hf_convert simple-wikipedia  --out hf_data --titles starter     # ~140 broad topics
+    python -m opachi.hf_convert simple-wikipedia  --out hf_data --titles "Moon,Tea,Bicycle"
+    python -m opachi.hf_convert tinystories       --out hf_data --limit 3
 
 Each writes plain .txt study files (upload them on the Train tab) and, where the dataset has questions,
-an `eval/` folder that `python -m aimodel.devset hf_data/<name>/eval` can score. Question and answer
+an `eval/` folder that `python -m opachi.devset hf_data/<name>/eval` can score. Question and answer
 pairs are NOT turned into taught replies: those match by similarity and answer the wrong question, so only
 the passages are for studying and the questions are for testing.
 
@@ -61,7 +61,7 @@ def download(path: str, cache: str) -> str:
     if not os.path.exists(target):
         os.makedirs(cache, exist_ok=True)
         print("downloading", HF + path)
-        req = urllib.request.Request(HF + path, headers={"User-Agent": "aimodel-hf-convert"})
+        req = urllib.request.Request(HF + path, headers={"User-Agent": "opachi-hf-convert"})
         with urllib.request.urlopen(req, timeout=120) as r, open(target + ".part", "wb") as f:
             while chunk := r.read(1 << 20):
                 f.write(chunk)

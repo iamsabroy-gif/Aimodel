@@ -7,11 +7,11 @@ import unittest
 
 import numpy as np
 
-from aimodel import LearningModel
-from aimodel.reasoning import stem
-from aimodel.text import keywords, tokenize
-from aimodel.transformer import END, PAD, UNK, A, E, Q, BPETokenizer, CharTokenizer, TinyTransformer
-from aimodel.writer import (build_examples, check_draft, complete, grounded, repeats, supported,
+from opachi import LearningModel
+from opachi.reasoning import stem
+from opachi.text import keywords, tokenize
+from opachi.transformer import END, PAD, UNK, A, E, Q, BPETokenizer, CharTokenizer, TinyTransformer
+from opachi.writer import (build_examples, check_draft, complete, grounded, repeats, supported,
                             verdict, writer_evidence)
 
 try:
@@ -164,7 +164,7 @@ class TestWordGuard(unittest.TestCase):
     EVIDENCE = ["Sest is a country in Asia.", "The McDonald farm grows berries."]
 
     def setUp(self):
-        from aimodel.writer import WordGuard
+        from opachi.writer import WordGuard
         self.guard = WordGuard("Where is Sest?", self.EVIDENCE)
 
     def test_it_follows_the_draft_check(self):
@@ -191,7 +191,7 @@ class TestWordGuard(unittest.TestCase):
         self.assertFalse(g.ok("It should ", "should", ending=True))     # a word after itself
 
     def test_whatever_it_writes_passes_the_word_check(self):
-        from aimodel.writer import GLUE
+        from opachi.writer import GLUE
         tok = CharTokenizer.build([NOTES, "Sest is a country in Asia. Where is Sest? Zebras graze."])
         for seed in range(4):  # untrained, so it would write nonsense without the guard
             net = TinyTransformer.random(tok, n_layer=1, n_head=2, d_model=32, block_size=160, seed=seed,
@@ -204,6 +204,29 @@ class TestWordGuard(unittest.TestCase):
                 self.assertEqual(stray, [], draft)
                 free = net.write(question, evidence, max_new=60, limit_words=False)
                 self.assertIsInstance(free, str)
+
+
+class TestNames(unittest.TestCase):
+    def test_sizes_are_written_like_other_models(self):
+        from opachi.transformer import size_label
+        for n, label in [(229_696, "0.2M"), (1_000_576, "1M"), (2_755_008, "3M"), (6_941_184, "7M"),
+                         (134_515_008, "135M"), (1_235_814_400, "1.2B"), (7_000_000_000, "7B"), (12_400_000_000, "12B")]:
+            self.assertEqual(size_label(n), label, n)
+
+    def test_the_name_follows_the_writer(self):
+        class Vocabulary:  # the size of a real writer's vocabulary (--vocab 2048)
+            def __len__(self):
+                return 2048
+        tok = Vocabulary()
+        self.assertEqual(TinyTransformer.random(tok, 6, 6, 192, 384).name[:9], "Opachi-1-")
+        self.assertEqual(TinyTransformer.random(tok, 6, 6, 192, 384, arch="llama", n_kv_head=2).name, "Opachi-2-3M")
+        m = LearningModel(seed=0)
+        self.assertEqual(m.model_name(), "Opachi")  # no writer: just the name
+        m.writer = TinyTransformer.random(tok, 6, 6, 192, 384, arch="llama", n_kv_head=2)
+        self.assertEqual(m.model_name(), "Opachi-2-3M")
+        self.assertEqual(m.stats()["name"], "Opachi-2-3M")
+        m.writer_enabled = False
+        self.assertEqual(m.model_name(), "Opachi")
 
 
 class TestGrounding(unittest.TestCase):
@@ -390,7 +413,7 @@ class TestTrainingData(unittest.TestCase):
 class TestTraining(unittest.TestCase):
     def test_device_choice(self):
         import torch
-        from aimodel.train_writer import pick_device
+        from opachi.train_writer import pick_device
         self.assertEqual(pick_device(torch, "cpu"), "cpu")
         self.assertEqual(pick_device(torch, "auto"), "cuda" if torch.cuda.is_available() else "cpu")
         if not torch.cuda.is_available():
@@ -405,7 +428,7 @@ class TestTraining(unittest.TestCase):
 
     def test_numpy_and_pytorch_agree_for_both_designs(self):
         import torch
-        from aimodel.train_writer import _torch_model, from_numpy, to_numpy
+        from opachi.train_writer import _torch_model, from_numpy, to_numpy
         tok = CharTokenizer.build([NOTES])
         ids = tok.prompt("What are cats?", ["Cats are mammals."], 60)
         for arch, kv in (("gpt", None), ("llama", 2)):
@@ -428,7 +451,7 @@ class TestTraining(unittest.TestCase):
                 self.assertLess(float((again(torch.tensor([ids])) - model(torch.tensor([ids]))).abs().max()), 1e-6)
 
     def test_train_a_llama_writer(self):
-        from aimodel import train_writer
+        from opachi import train_writer
         m = model()
         m.respond("What is Rex?")
         with tempfile.TemporaryDirectory() as d:
@@ -437,7 +460,7 @@ class TestTraining(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as log:
                 train_writer.main(["--data", d, "--out", out, "--size", "tiny", "--steps", "4", "--batch", "4",
                                    "--device", "cpu", "--arch", "llama"])
-            self.assertIn("Model (llama)", log.getvalue())
+            self.assertRegex(log.getvalue(), r"Model Opachi-2-0\.\dM \(llama\)")
             self.assertEqual(TinyTransformer.load(out).arch, "llama")
             with contextlib.redirect_stdout(io.StringIO()):  # resuming keeps the design
                 train_writer.main(["--data", d, "--out", out, "--resume", out, "--steps", "2", "--batch", "4"])
@@ -446,7 +469,7 @@ class TestTraining(unittest.TestCase):
                 train_writer.main(["--data", d, "--out", out, "--resume", out, "--steps", "1", "--arch", "gpt"])
 
     def test_train_save_load_and_resume(self):
-        from aimodel import train_writer
+        from opachi import train_writer
         m = model()
         for q in ["What is Rex?", "Is a cat an animal?", "Why is the sky blue?"]:
             m.respond(q)

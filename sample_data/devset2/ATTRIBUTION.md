@@ -5,4 +5,4 @@ are listed in each article's history. questions.json: 54 questions written befor
 This set was the HOLDOUT for the first round of fixes: it scored 52% (23/44) before them and 59% (26/44)
 after, with the code tuned on `devset/` only. Its misses were then read, so it is a second development
 set now. Check real progress with articles that nobody has looked at.
-Run: python -m aimodel.devset sample_data/devset2 --misses
+Run: python -m opachi.devset sample_data/devset2 --misses

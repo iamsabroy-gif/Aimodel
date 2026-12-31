@@ -1,6 +1,6 @@
 """Train the tiny transformer writer. Run this on Kaggle (Settings: GPU on).
 
-    python -m aimodel.train_writer --data writer_data --out writer.npz
+    python -m opachi.train_writer --data writer_data --out writer.npz
 
 `--data` is the folder written by /export: writer_data.jsonl (question /
 evidence / answer examples) and corpus.txt (everything the model has read).
@@ -31,7 +31,7 @@ from collections import Counter
 
 import numpy as np
 
-from .transformer import END, PAD, BPETokenizer, CharTokenizer, TinyTransformer, ffn_size
+from .transformer import END, PAD, BPETokenizer, CharTokenizer, TinyTransformer, ffn_size, model_name
 
 SIZES = {  # name: (layers, heads, dimensions, tokens of context)
     "tiny": (2, 2, 64, 128),     # for a quick test on a CPU
@@ -413,8 +413,8 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
                          n_kv_head=cfg.get("n_kv_head"), rope_theta=cfg.get("rope_theta", 10000.0)).to(device)
     if old:
         from_numpy(torch, model, old.w, n_layer, arch)
-    print(f"Model ({arch}): {n_layer} layers x {d} dims "
-          f"({sum(p.numel() for p in model.parameters()):,} parameters)")
+    n_params = sum(p.numel() for p in model.parameters())
+    print(f"Model {model_name(arch, n_params)} ({arch}): {n_layer} layers x {d} dims ({n_params:,} parameters)")
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, betas=(0.9, 0.95), weight_decay=0.1)
     use_amp = device == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
@@ -475,7 +475,7 @@ def main(argv: list[str] | None = None) -> TinyTransformer:
         for q, draft, ok in new["samples"]:
             print(f"  Q: {q}\n  A: {draft}  [{'grounded' if ok else 'NOT grounded'}]")
     net.save(args.out)
-    print(f"Saved {args.out}. Load it with: /writer load {os.path.basename(args.out)}")
+    print(f"Saved {net.name} to {args.out}. Load it with: /writer load {os.path.basename(args.out)}")
     return net
 
 

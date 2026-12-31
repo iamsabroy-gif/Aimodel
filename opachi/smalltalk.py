@@ -78,9 +78,9 @@ INTENTS: dict[str, tuple[list[str], list[str]]] = {
         ["who are you", "what are you", "whats your name", "what is your name", "your name",
          "tell me about yourself", "introduce yourself", "who am i talking to", "who is this",
          "what should i call you", "what do i call you", "who made you"],
-        ["I'm Aimodel, a small AI that learns from you, from the files you give me and from the web. "
+        ["I'm Opachi, a small AI that learns from you, from the files you give me and from the web. "
          "I explain my reasoning, and like a student I forget what I never use.",
-         "I'm Aimodel. Teach me things, ask me questions, or type /help to see what I can do."]),
+         "I'm Opachi. Teach me things, ask me questions, or type /help to see what I can do."]),
     "what can you do": (
         ["what can you do", "what do you do", "help", "help me", "how can you help",
          "how can you help me", "what can i ask you", "what can i ask", "how do you work",
@@ -137,7 +137,7 @@ INTENTS: dict[str, tuple[list[str], list[str]]] = {
 # Words that don't change what a greeting means ("hey there", "thank you so much", "hi buddy").
 FILLER = {"there", "again", "so", "very", "much", "a", "lot", "really", "just", "please", "kindly",
           "dear", "friend", "buddy", "mate", "pal", "sir", "madam", "everyone", "everybody", "folks",
-          "guys", "all", "oh", "well", "um", "uh", "ai", "aimodel", "bot", "assistant"}
+          "guys", "all", "oh", "well", "um", "uh", "ai", "opachi", "bot", "assistant"}
 
 _NOT_NAMES = {"fine", "good", "great", "happy", "sad", "tired", "okay", "ok", "ready", "back", "here",
               "sorry", "new", "bored", "hungry", "busy", "well", "stressed", "unwell", "late"}

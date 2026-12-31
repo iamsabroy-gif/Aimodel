@@ -6,8 +6,8 @@ answering one it does not. Here a small logistic model learns that trade-off fro
 (dev sets): each question is answered even when the rules would decline, the answer is marked right or
 wrong, and the model learns which decision features go with a right answer.
 
-    python -m aimodel.calibrate                  # leave-one-set-out check on the dev sets
-    python -m aimodel.calibrate --save           # fit on all of them and write data/accept_weights.json
+    python -m opachi.calibrate                  # leave-one-set-out check on the dev sets
+    python -m opachi.calibrate --save           # fit on all of them and write data/accept_weights.json
 
 Result when this was tried (12 dev sets, 527 labelled questions, trained on 11 and tested on the 12th):
 for the evidence route alone it gave 32% fewer wrong answers (60 -> 41) for 5% fewer right ones (342 -> 324).

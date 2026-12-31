@@ -1,7 +1,7 @@
 """The mobile app's backend: a small web server (stdlib only) that serves the app and drives the model.
 
-    python -m aimodel.server                 # this device only: http://127.0.0.1:8765
-    python -m aimodel.server --host 0.0.0.0  # let your phone on the same Wi-Fi connect (uses an access token)
+    python -m opachi.server                 # this device only: http://127.0.0.1:8765
+    python -m opachi.server --host 0.0.0.0  # let your phone on the same Wi-Fi connect (uses an access token)
 """
 
 from __future__ import annotations
@@ -25,11 +25,11 @@ from urllib.parse import parse_qs, urlparse
 from .datasets import import_dataset
 from .documents import DocumentError
 from .model import LearningModel
-from .updater import UpdateError, Updater
+from .updater import UpdateError, Updater, env
 
 APP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app")
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the folder that holds aimodel/ (and .git)
-CHECK_EVERY = float(os.environ.get("AIMODEL_CHECK_SECONDS", 30 * 60))  # seconds between automatic looks at GitHub
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the folder that holds opachi/ (and .git)
+CHECK_EVERY = float(env("CHECK_SECONDS", str(30 * 60)))  # seconds between automatic looks at GitHub
 MAX_BODY = 25_000_000  # bytes: the biggest dataset upload
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 NET_ERRORS = (urllib.error.URLError, TimeoutError, OSError, ValueError)
@@ -61,7 +61,7 @@ class AppState:
         self.job = Job()
         self.updater = Updater(ROOT)
         self.restart = None  # set by main(): start the server again so new code is loaded
-        self.settings_path = os.path.join(os.path.dirname(os.path.abspath(brain)), "aimodel_settings.json")
+        self.settings_path = os.path.join(os.path.dirname(os.path.abspath(brain)), "aimodel_settings.json")  # name from before the rename
         self.auto_update = self._read_settings().get("auto_update", True)
         self._last_check = 0.0
 
@@ -125,7 +125,7 @@ class AppState:
         return {"stats": m.stats(), "online": self.online, "job": self.job.snapshot(),
                 "version": self.updater.current(),
                 "vectors": len(m.pretrained) if m.pretrained is not None else 0,
-                "name": m.user_name() or None, "writer": m.writer is not None and m.writer_enabled}
+                "name": m.user_name() or None, "model": m.model_name(), "writer": m.writer is not None and m.writer_enabled}
 
     # -- chat
     def chat(self, text: str) -> dict:
@@ -267,7 +267,7 @@ class AppState:
 
 def make_handler(state: AppState, token: str | None):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "Aimodel"
+        server_version = "Opachi"
 
         def log_message(self, fmt, *args):  # quiet
             pass
@@ -441,7 +441,7 @@ def make_handler(state: AppState, token: str | None):
                     if b.get("on", True):
                         n = state.model.load_builtin_vectors()
                         if not n:
-                            raise ValueError("The bundled word vectors are missing from this copy of Aimodel.")
+                            raise ValueError("The bundled word vectors are missing from this copy of Opachi.")
                     else:
                         state.model.vectors_off()
                         n = 0
@@ -474,7 +474,7 @@ def serve(brain: str, host: str, port: int, online: bool, token: str | None) -> 
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(description="Run the Aimodel app (open it in your phone's browser).")
+    ap = argparse.ArgumentParser(description="Run the Opachi app (open it in your phone's browser).")
     ap.add_argument("--brain", default="brain.json", help="where to save what it learns")
     ap.add_argument("--host", default="127.0.0.1",
                     help="127.0.0.1 = this device only; 0.0.0.0 = other devices on your Wi-Fi too")
@@ -493,15 +493,15 @@ def main(argv: list[str] | None = None) -> None:
         """Start the server again in this same process, with the same settings and the same access link."""
         httpd.state.save()  # type: ignore[attr-defined]
         httpd.server_close()
-        print("\nAimodel was updated: restarting...", flush=True)
-        os.execv(sys.executable, [sys.executable, "-m", "aimodel.server", *restart_args])
+        print("\nOpachi was updated: restarting...", flush=True)
+        os.execv(sys.executable, [sys.executable, "-m", "opachi.server", *restart_args])
 
     httpd.state.restart = restart  # type: ignore[attr-defined]
     stop = threading.Event()
     threading.Thread(target=httpd.state.auto_update_loop, args=(stop,), daemon=True).start()  # type: ignore[attr-defined]
     where = "127.0.0.1" if local else lan_address()
     suffix = f"/?token={token}" if token else "/"
-    print(f"Aimodel app is running. Open this on your phone's browser:\n\n    http://{where}:{args.port}{suffix}\n")
+    print(f"Opachi app is running. Open this on your phone's browser:\n\n    http://{where}:{args.port}{suffix}\n")
     if not local:
         print("Anyone with that link can use and teach your model, so keep it to your own Wi-Fi.")
     print("Then use the browser menu: 'Add to Home screen' to install it. Ctrl+C stops it.")

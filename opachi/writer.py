@@ -286,11 +286,11 @@ def write_training_files(folder: str, examples: list[dict], lines: list[str]) ->
     with open(os.path.join(folder, "corpus.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     with open(os.path.join(folder, "ABOUT.txt"), "w", encoding="utf-8") as f:
-        f.write("Training data for the Aimodel writer (a tiny transformer).\n"
+        f.write("Training data for the Opachi writer (a tiny transformer).\n"
                 "writer_data.jsonl: question / evidence / answer examples.\n"
                 "corpus.txt: everything the model has read, to learn the language.\n"
                 "This contains your private notes. On Kaggle, upload it as a PRIVATE dataset.\n"
-                "Train with: python -m aimodel.train_writer --data <this folder> --out writer.npz\n")
+                "Train with: python -m opachi.train_writer --data <this folder> --out writer.npz\n")
     return {"folder": folder, "examples": len(examples), "corpus lines": len(lines),
             "by kind": dict(Counter(e["kind"] for e in examples))}
 

@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
-<title>Aimodel</title>
+<title>Opachi</title>
 <style>
 :root{--bg:#0f1115;--panel:#181b22;--panel2:#20242d;--line:#2a2f3a;--text:#e8eaf0;--dim:#8d94a5;
 --accent:#7c9cff;--accent-text:#0b1020;--good:#4cc38a;--bad:#ff6b6b;--warn:#f5b84b}
@@ -77,13 +77,13 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
 </style>
 </head>
 <body>
-<header><h1>Aimodel</h1><span class="pill" id="pill">connecting…</span></header>
+<header><h1 id="title">Opachi</h1><span class="pill" id="pill">connecting…</span></header>
 <div class="bar-update" id="updateBar"><span id="updateMsg"></span><button id="updateBtn">Update now</button></div>
 <main>
   <section id="chat" class="on">
     <div id="log"><div class="sys">Say hello, ask a question, or tell me a fact like “My sister lives in Delhi”.<br>Feed me datasets in the <b>Train</b> tab.</div></div>
     <form class="compose" id="compose">
-      <input id="msg" placeholder="Message Aimodel" autocomplete="off" enterkeyhint="send">
+      <input id="msg" placeholder="Message Opachi" autocomplete="off" enterkeyhint="send">
       <button class="primary" id="send" style="flex:none">Send</button>
     </form>
   </section>
@@ -173,10 +173,10 @@ let TOKEN = "";
 try {
   const u = new URL(location.href);
   if (u.searchParams.get("token")) {
-    localStorage.setItem("aimodel_token", u.searchParams.get("token"));
+    localStorage.setItem("opachi_token", u.searchParams.get("token"));
     u.searchParams.delete("token"); history.replaceState(null, "", u.pathname);
   }
-  TOKEN = localStorage.getItem("aimodel_token") || "";
+  TOKEN = localStorage.getItem("opachi_token") || localStorage.getItem("aimodel_token") || "";
 } catch (e) {}
 
 async function api(path, body) {
@@ -332,6 +332,7 @@ async function refresh() {
   try {
     const s = await api("/api/state");
     if (!loadedCommit) loadedCommit = s.version.commit;
+    if (s.model) { $("title").textContent = s.model; document.title = s.model; }
     $("pill").textContent = s.name ? "hi, " + s.name : "online"; $("pill").className = "pill";
     $("stats").innerHTML = Object.entries(s.stats).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
     $("online").checked = s.online; $("writer").checked = s.writer;
@@ -408,7 +409,7 @@ setInterval(async () => {
   try {
     const s = await api("/api/state");
     if (loadedCommit && s.version.commit !== loadedCommit) { $("updateBar").classList.add("on"); $("updateBtn").hidden = true;
-      $("updateMsg").textContent = "Aimodel was updated. Reloading…"; setTimeout(() => location.reload(), 1500); }
+      $("updateMsg").textContent = "Opachi was updated. Reloading…"; setTimeout(() => location.reload(), 1500); }
   } catch (e) { /* the server may be restarting */ }
 }, 20000);
 setInterval(() => { if (!document.hidden) checkUpdate(true); }, 5 * 60 * 1000);

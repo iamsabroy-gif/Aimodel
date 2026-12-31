@@ -4,10 +4,10 @@ import tempfile
 import unittest
 import urllib.parse
 
-from aimodel import LearningModel
-from aimodel.neural import WordEmbeddings
-from aimodel.text import split_sentences
-from aimodel.web import html_to_text
+from opachi import LearningModel
+from opachi.neural import WordEmbeddings
+from opachi.text import split_sentences
+from opachi.web import html_to_text
 
 NOTES = """My dog is called Rex. Rex is a golden retriever who loves swimming.
 Our cat Luna sleeps all day on the sofa.

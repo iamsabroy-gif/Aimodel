@@ -1,6 +1,6 @@
 {
-  "name": "Aimodel",
-  "short_name": "Aimodel",
+  "name": "Opachi",
+  "short_name": "Opachi",
   "description": "Train a small AI with your datasets and chat with it.",
   "start_url": "/",
   "display": "standalone",

@@ -1,6 +1,6 @@
 """Shrink a GloVe / fastText text file to the most common words, for the bundled word vectors.
 
-    python -m aimodel.make_vectors glove.6B.zip --name glove.6B.50d.txt --words 30000 --out aimodel/data/glove50_30k.npz
+    python -m opachi.make_vectors glove.6B.zip --name glove.6B.50d.txt --words 30000 --out opachi/data/glove50_30k.npz
 
 The big files list common words first, so keeping the first N words keeps the useful ones.
 """

@@ -1,9 +1,9 @@
-"""Learn how to rank evidence sentences from question sets: `python -m aimodel.ranking`.
+"""Learn how to rank evidence sentences from question sets: `python -m opachi.ranking`.
 
 For every answerable question in a set (see devset.py) the model's candidate sentences are collected with their
 features; a sentence is "right" if it holds every word of the answer key. A linear scorer is then fitted so that
 right sentences rank above wrong ones (a softmax over each question's candidates). The weights are saved to
-aimodel/data/rank_weights.json and used by LearningModel.answer_from_knowledge.
+opachi/data/rank_weights.json and used by LearningModel.answer_from_knowledge.
 """
 
 from __future__ import annotations

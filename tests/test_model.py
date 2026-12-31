@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from aimodel import LearningModel
+from opachi import LearningModel
 
 
 class TestLearningModel(unittest.TestCase):
@@ -79,7 +79,7 @@ class TestParameters(unittest.TestCase):
         self.assertEqual(counts["total"], counts["word network"] + 81)
 
     def test_the_writer_is_counted_and_shown_in_stats(self):
-        from aimodel.transformer import CharTokenizer, TinyTransformer
+        from opachi.transformer import CharTokenizer, TinyTransformer
         m = LearningModel(seed=0)
         m.writer = TinyTransformer.random(CharTokenizer.build(["abc"]), block_size=32)
         counts = m.parameter_counts()

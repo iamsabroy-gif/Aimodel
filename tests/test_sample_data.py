@@ -5,9 +5,9 @@ import re
 import tempfile
 import unittest
 
-from aimodel.sample_data import ANIMALS, COUNTRIES, PLURAL_ANIMALS, build_sample, export_sample, persona
-from aimodel.train_writer import fake_word, name_stats, swap_names
-from aimodel.writer import grounded
+from opachi.sample_data import ANIMALS, COUNTRIES, PLURAL_ANIMALS, build_sample, export_sample, persona
+from opachi.train_writer import fake_word, name_stats, swap_names
+from opachi.writer import grounded
 
 
 class TestSampleData(unittest.TestCase):

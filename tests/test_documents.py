@@ -8,10 +8,10 @@ import unittest
 import urllib.request
 from unittest import mock
 
-from aimodel import documents
-from aimodel.documents import DocumentError, markdown_to_text, pdf_to_text, unwrap
-from aimodel.model import LearningModel
-from aimodel.server import serve
+from opachi import documents
+from opachi.documents import DocumentError, markdown_to_text, pdf_to_text, unwrap
+from opachi.model import LearningModel
+from opachi.server import serve
 
 HAVE_PYPDF = importlib.util.find_spec("pypdf") is not None
 

@@ -19,7 +19,7 @@ COMMANDS = [
 
 class TestEveryCommand(unittest.TestCase):
     def run_chat(self, lines, brain):
-        return subprocess.run([sys.executable, "-m", "aimodel", "--brain", brain, "--offline"],
+        return subprocess.run([sys.executable, "-m", "opachi", "--brain", brain, "--offline"],
                               input="\n".join(lines) + "\n", text=True, capture_output=True, cwd=ROOT, timeout=600)
 
     def test_no_command_crashes(self):
@@ -43,6 +43,24 @@ class TestEveryCommand(unittest.TestCase):
             second = self.run_chat(lines, brain)
             self.assertEqual(second.returncode, 0, second.stderr[-2000:])
             self.assertNotIn("Traceback", second.stderr)
+
+
+class TestOldName(unittest.TestCase):
+    """Copies installed before the rename restart themselves with `python -m aimodel.server`."""
+
+    def test_the_old_name_runs_the_new_code(self):
+        import subprocess
+        import sys
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        code = ("import aimodel, aimodel.model, opachi.model; "
+                "print(aimodel.LearningModel is opachi.LearningModel, aimodel.model.__file__)")
+        out = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=60)
+        self.assertIn("True", out.stdout, out.stderr)
+        self.assertIn(os.path.join("opachi", "model.py"), out.stdout)
+        for module in ("aimodel.server", "aimodel"):
+            run = subprocess.run([sys.executable, "-m", module, "--help"], cwd=root, capture_output=True,
+                                 text=True, timeout=60)
+            self.assertEqual(run.returncode, 0, run.stderr)
 
 
 if __name__ == "__main__":
