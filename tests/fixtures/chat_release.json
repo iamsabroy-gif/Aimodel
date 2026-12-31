@@ -1,0 +1,977 @@
+[
+  {
+    "category": "height",
+    "documents": [
+      "Alderwick Beacon is 34 metres tall.",
+      "Alderwick Pier is 48 metres tall.",
+      "Alderwick Beacon is blue."
+    ],
+    "question": "How tall is Alderwick Beacon?",
+    "expected": "34 metres",
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Alderwick Pier is 48 metres tall.",
+      "Alderwick Beacon is blue.",
+      "Alderwick Beacon is 34 metres tall."
+    ],
+    "question": "What is the height of Alderwick Beacon?",
+    "expected": "34 metres",
+    "setup": null
+  },
+  {
+    "category": "mass",
+    "documents": [
+      "Alderwick Bell weighs 72 kilograms.",
+      "Alderwick Beacon is blue."
+    ],
+    "question": "How much does Alderwick Bell weigh?",
+    "expected": "72 kilograms",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Alderwick Beacon opened in 1912.",
+      "Alderwick Pier is 48 metres tall."
+    ],
+    "question": "When did Alderwick Beacon open?",
+    "expected": "1912",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Lena Vale was born in Lindale in 1912."
+    ],
+    "question": "When was Lena Vale born?",
+    "expected": "1912",
+    "setup": null
+  },
+  {
+    "category": "names",
+    "documents": [
+      "Lena Vale designed Alderwick Beacon.",
+      "Alderwick Pier is 48 metres tall."
+    ],
+    "question": "Who designed Alderwick Beacon?",
+    "expected": "Lena Vale",
+    "setup": null
+  },
+  {
+    "category": "places",
+    "documents": [
+      "Lena Vale was born in Lindale in 1912.",
+      "Alderwick Beacon opened in 1912."
+    ],
+    "question": "Where was Lena Vale born?",
+    "expected": "Lindale",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Alderwick Beacon is 34 metres tall.",
+      "Alderwick Pier is 48 metres tall."
+    ],
+    "question": "Which is taller, Alderwick Beacon or Alderwick Pier?",
+    "expected": "Alderwick Pier",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Alderwick Beacon is 34 metres tall.",
+      "Alderwick Pier is 48 metres tall."
+    ],
+    "question": "Which is shorter, Alderwick Beacon or Alderwick Pier?",
+    "expected": "Alderwick Beacon",
+    "setup": null
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Lena Vale was born in Lindale in 1912."
+    ],
+    "question": "And when?",
+    "expected": "1912",
+    "setup": "Where was Lena Vale born?"
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Lena Vale was born in Lindale in 1912."
+    ],
+    "question": "And where?",
+    "expected": "Lindale",
+    "setup": "When was Lena Vale born?"
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Alderwick Beacon is blue."
+    ],
+    "question": "How tall is Alderwick Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Alderwick Pier is 48 metres tall.",
+      "Alderwick Beacon is blue."
+    ],
+    "question": "How tall is Alderwick Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Alderwick Beacon is 34 metres tall."
+    ],
+    "question": "What is the height of Alderwick Pier?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Alderwick Pier is 48 metres tall.",
+      "Alderwick Beacon is blue."
+    ],
+    "question": "When did Alderwick Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Alderwick Bell weighs 72 kilograms."
+    ],
+    "question": "Who cast Alderwick Bell?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Alderwick Beacon is blue."
+    ],
+    "question": "How heavy is Alderwick Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Alderwick Beacon is 34 metres tall.",
+      "Alderwick Beacon is 67 metres tall."
+    ],
+    "question": "How tall is Alderwick Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Alderwick Beacon opened in 1912.",
+      "Alderwick Beacon opened in 1937."
+    ],
+    "question": "When did Alderwick Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Alderwick Bell weighs 72 kilograms.",
+      "Alderwick Bell weighs 92 kilograms."
+    ],
+    "question": "How much does Alderwick Bell weigh?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Fenstead Beacon is 35 metres tall.",
+      "Fenstead Pier is 49 metres tall.",
+      "Fenstead Beacon is blue."
+    ],
+    "question": "How tall is Fenstead Beacon?",
+    "expected": "35 metres",
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Fenstead Pier is 49 metres tall.",
+      "Fenstead Beacon is blue.",
+      "Fenstead Beacon is 35 metres tall."
+    ],
+    "question": "What is the height of Fenstead Beacon?",
+    "expected": "35 metres",
+    "setup": null
+  },
+  {
+    "category": "mass",
+    "documents": [
+      "Fenstead Bell weighs 73 kilograms.",
+      "Fenstead Beacon is blue."
+    ],
+    "question": "How much does Fenstead Bell weigh?",
+    "expected": "73 kilograms",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Fenstead Beacon opened in 1913.",
+      "Fenstead Pier is 49 metres tall."
+    ],
+    "question": "When did Fenstead Beacon open?",
+    "expected": "1913",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Tomas Reed was born in Merton in 1913."
+    ],
+    "question": "When was Tomas Reed born?",
+    "expected": "1913",
+    "setup": null
+  },
+  {
+    "category": "names",
+    "documents": [
+      "Tomas Reed designed Fenstead Beacon.",
+      "Fenstead Pier is 49 metres tall."
+    ],
+    "question": "Who designed Fenstead Beacon?",
+    "expected": "Tomas Reed",
+    "setup": null
+  },
+  {
+    "category": "places",
+    "documents": [
+      "Tomas Reed was born in Merton in 1913.",
+      "Fenstead Beacon opened in 1913."
+    ],
+    "question": "Where was Tomas Reed born?",
+    "expected": "Merton",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Fenstead Beacon is 35 metres tall.",
+      "Fenstead Pier is 49 metres tall."
+    ],
+    "question": "Which is taller, Fenstead Beacon or Fenstead Pier?",
+    "expected": "Fenstead Pier",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Fenstead Beacon is 35 metres tall.",
+      "Fenstead Pier is 49 metres tall."
+    ],
+    "question": "Which is shorter, Fenstead Beacon or Fenstead Pier?",
+    "expected": "Fenstead Beacon",
+    "setup": null
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Tomas Reed was born in Merton in 1913."
+    ],
+    "question": "And when?",
+    "expected": "1913",
+    "setup": "Where was Tomas Reed born?"
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Tomas Reed was born in Merton in 1913."
+    ],
+    "question": "And where?",
+    "expected": "Merton",
+    "setup": "When was Tomas Reed born?"
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Fenstead Beacon is blue."
+    ],
+    "question": "How tall is Fenstead Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Fenstead Pier is 49 metres tall.",
+      "Fenstead Beacon is blue."
+    ],
+    "question": "How tall is Fenstead Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Fenstead Beacon is 35 metres tall."
+    ],
+    "question": "What is the height of Fenstead Pier?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Fenstead Pier is 49 metres tall.",
+      "Fenstead Beacon is blue."
+    ],
+    "question": "When did Fenstead Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Fenstead Bell weighs 73 kilograms."
+    ],
+    "question": "Who cast Fenstead Bell?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Fenstead Beacon is blue."
+    ],
+    "question": "How heavy is Fenstead Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Fenstead Beacon is 35 metres tall.",
+      "Fenstead Beacon is 67 metres tall."
+    ],
+    "question": "How tall is Fenstead Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Fenstead Beacon opened in 1913.",
+      "Fenstead Beacon opened in 1937."
+    ],
+    "question": "When did Fenstead Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Fenstead Bell weighs 73 kilograms.",
+      "Fenstead Bell weighs 92 kilograms."
+    ],
+    "question": "How much does Fenstead Bell weigh?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Orrel Beacon is 36 metres tall.",
+      "Orrel Pier is 50 metres tall.",
+      "Orrel Beacon is blue."
+    ],
+    "question": "How tall is Orrel Beacon?",
+    "expected": "36 metres",
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Orrel Pier is 50 metres tall.",
+      "Orrel Beacon is blue.",
+      "Orrel Beacon is 36 metres tall."
+    ],
+    "question": "What is the height of Orrel Beacon?",
+    "expected": "36 metres",
+    "setup": null
+  },
+  {
+    "category": "mass",
+    "documents": [
+      "Orrel Bell weighs 74 kilograms.",
+      "Orrel Beacon is blue."
+    ],
+    "question": "How much does Orrel Bell weigh?",
+    "expected": "74 kilograms",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Orrel Beacon opened in 1914.",
+      "Orrel Pier is 50 metres tall."
+    ],
+    "question": "When did Orrel Beacon open?",
+    "expected": "1914",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Etta Mire was born in Avondale in 1914."
+    ],
+    "question": "When was Etta Mire born?",
+    "expected": "1914",
+    "setup": null
+  },
+  {
+    "category": "names",
+    "documents": [
+      "Etta Mire designed Orrel Beacon.",
+      "Orrel Pier is 50 metres tall."
+    ],
+    "question": "Who designed Orrel Beacon?",
+    "expected": "Etta Mire",
+    "setup": null
+  },
+  {
+    "category": "places",
+    "documents": [
+      "Etta Mire was born in Avondale in 1914.",
+      "Orrel Beacon opened in 1914."
+    ],
+    "question": "Where was Etta Mire born?",
+    "expected": "Avondale",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Orrel Beacon is 36 metres tall.",
+      "Orrel Pier is 50 metres tall."
+    ],
+    "question": "Which is taller, Orrel Beacon or Orrel Pier?",
+    "expected": "Orrel Pier",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Orrel Beacon is 36 metres tall.",
+      "Orrel Pier is 50 metres tall."
+    ],
+    "question": "Which is shorter, Orrel Beacon or Orrel Pier?",
+    "expected": "Orrel Beacon",
+    "setup": null
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Etta Mire was born in Avondale in 1914."
+    ],
+    "question": "And when?",
+    "expected": "1914",
+    "setup": "Where was Etta Mire born?"
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Etta Mire was born in Avondale in 1914."
+    ],
+    "question": "And where?",
+    "expected": "Avondale",
+    "setup": "When was Etta Mire born?"
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Orrel Beacon is blue."
+    ],
+    "question": "How tall is Orrel Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Orrel Pier is 50 metres tall.",
+      "Orrel Beacon is blue."
+    ],
+    "question": "How tall is Orrel Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Orrel Beacon is 36 metres tall."
+    ],
+    "question": "What is the height of Orrel Pier?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Orrel Pier is 50 metres tall.",
+      "Orrel Beacon is blue."
+    ],
+    "question": "When did Orrel Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Orrel Bell weighs 74 kilograms."
+    ],
+    "question": "Who cast Orrel Bell?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Orrel Beacon is blue."
+    ],
+    "question": "How heavy is Orrel Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Orrel Beacon is 36 metres tall.",
+      "Orrel Beacon is 67 metres tall."
+    ],
+    "question": "How tall is Orrel Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Orrel Beacon opened in 1914.",
+      "Orrel Beacon opened in 1937."
+    ],
+    "question": "When did Orrel Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Orrel Bell weighs 74 kilograms.",
+      "Orrel Bell weighs 92 kilograms."
+    ],
+    "question": "How much does Orrel Bell weigh?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Velden Beacon is 37 metres tall.",
+      "Velden Pier is 51 metres tall.",
+      "Velden Beacon is blue."
+    ],
+    "question": "How tall is Velden Beacon?",
+    "expected": "37 metres",
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Velden Pier is 51 metres tall.",
+      "Velden Beacon is blue.",
+      "Velden Beacon is 37 metres tall."
+    ],
+    "question": "What is the height of Velden Beacon?",
+    "expected": "37 metres",
+    "setup": null
+  },
+  {
+    "category": "mass",
+    "documents": [
+      "Velden Bell weighs 75 kilograms.",
+      "Velden Beacon is blue."
+    ],
+    "question": "How much does Velden Bell weigh?",
+    "expected": "75 kilograms",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Velden Beacon opened in 1915.",
+      "Velden Pier is 51 metres tall."
+    ],
+    "question": "When did Velden Beacon open?",
+    "expected": "1915",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Nico Dent was born in Selton in 1915."
+    ],
+    "question": "When was Nico Dent born?",
+    "expected": "1915",
+    "setup": null
+  },
+  {
+    "category": "names",
+    "documents": [
+      "Nico Dent designed Velden Beacon.",
+      "Velden Pier is 51 metres tall."
+    ],
+    "question": "Who designed Velden Beacon?",
+    "expected": "Nico Dent",
+    "setup": null
+  },
+  {
+    "category": "places",
+    "documents": [
+      "Nico Dent was born in Selton in 1915.",
+      "Velden Beacon opened in 1915."
+    ],
+    "question": "Where was Nico Dent born?",
+    "expected": "Selton",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Velden Beacon is 37 metres tall.",
+      "Velden Pier is 51 metres tall."
+    ],
+    "question": "Which is taller, Velden Beacon or Velden Pier?",
+    "expected": "Velden Pier",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Velden Beacon is 37 metres tall.",
+      "Velden Pier is 51 metres tall."
+    ],
+    "question": "Which is shorter, Velden Beacon or Velden Pier?",
+    "expected": "Velden Beacon",
+    "setup": null
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Nico Dent was born in Selton in 1915."
+    ],
+    "question": "And when?",
+    "expected": "1915",
+    "setup": "Where was Nico Dent born?"
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Nico Dent was born in Selton in 1915."
+    ],
+    "question": "And where?",
+    "expected": "Selton",
+    "setup": "When was Nico Dent born?"
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Velden Beacon is blue."
+    ],
+    "question": "How tall is Velden Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Velden Pier is 51 metres tall.",
+      "Velden Beacon is blue."
+    ],
+    "question": "How tall is Velden Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Velden Beacon is 37 metres tall."
+    ],
+    "question": "What is the height of Velden Pier?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Velden Pier is 51 metres tall.",
+      "Velden Beacon is blue."
+    ],
+    "question": "When did Velden Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Velden Bell weighs 75 kilograms."
+    ],
+    "question": "Who cast Velden Bell?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Velden Beacon is blue."
+    ],
+    "question": "How heavy is Velden Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Velden Beacon is 37 metres tall.",
+      "Velden Beacon is 67 metres tall."
+    ],
+    "question": "How tall is Velden Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Velden Beacon opened in 1915.",
+      "Velden Beacon opened in 1937."
+    ],
+    "question": "When did Velden Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Velden Bell weighs 75 kilograms.",
+      "Velden Bell weighs 92 kilograms."
+    ],
+    "question": "How much does Velden Bell weigh?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Brindle Beacon is 38 metres tall.",
+      "Brindle Pier is 52 metres tall.",
+      "Brindle Beacon is blue."
+    ],
+    "question": "How tall is Brindle Beacon?",
+    "expected": "38 metres",
+    "setup": null
+  },
+  {
+    "category": "height",
+    "documents": [
+      "Brindle Pier is 52 metres tall.",
+      "Brindle Beacon is blue.",
+      "Brindle Beacon is 38 metres tall."
+    ],
+    "question": "What is the height of Brindle Beacon?",
+    "expected": "38 metres",
+    "setup": null
+  },
+  {
+    "category": "mass",
+    "documents": [
+      "Brindle Bell weighs 76 kilograms.",
+      "Brindle Beacon is blue."
+    ],
+    "question": "How much does Brindle Bell weigh?",
+    "expected": "76 kilograms",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Brindle Beacon opened in 1916.",
+      "Brindle Pier is 52 metres tall."
+    ],
+    "question": "When did Brindle Beacon open?",
+    "expected": "1916",
+    "setup": null
+  },
+  {
+    "category": "dates",
+    "documents": [
+      "Ada Cress was born in Erinford in 1916."
+    ],
+    "question": "When was Ada Cress born?",
+    "expected": "1916",
+    "setup": null
+  },
+  {
+    "category": "names",
+    "documents": [
+      "Ada Cress designed Brindle Beacon.",
+      "Brindle Pier is 52 metres tall."
+    ],
+    "question": "Who designed Brindle Beacon?",
+    "expected": "Ada Cress",
+    "setup": null
+  },
+  {
+    "category": "places",
+    "documents": [
+      "Ada Cress was born in Erinford in 1916.",
+      "Brindle Beacon opened in 1916."
+    ],
+    "question": "Where was Ada Cress born?",
+    "expected": "Erinford",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Brindle Beacon is 38 metres tall.",
+      "Brindle Pier is 52 metres tall."
+    ],
+    "question": "Which is taller, Brindle Beacon or Brindle Pier?",
+    "expected": "Brindle Pier",
+    "setup": null
+  },
+  {
+    "category": "comparisons",
+    "documents": [
+      "Brindle Beacon is 38 metres tall.",
+      "Brindle Pier is 52 metres tall."
+    ],
+    "question": "Which is shorter, Brindle Beacon or Brindle Pier?",
+    "expected": "Brindle Beacon",
+    "setup": null
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Ada Cress was born in Erinford in 1916."
+    ],
+    "question": "And when?",
+    "expected": "1916",
+    "setup": "Where was Ada Cress born?"
+  },
+  {
+    "category": "follow-up",
+    "documents": [
+      "Ada Cress was born in Erinford in 1916."
+    ],
+    "question": "And where?",
+    "expected": "Erinford",
+    "setup": "When was Ada Cress born?"
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Brindle Beacon is blue."
+    ],
+    "question": "How tall is Brindle Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Brindle Pier is 52 metres tall.",
+      "Brindle Beacon is blue."
+    ],
+    "question": "How tall is Brindle Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "wrong subject",
+    "documents": [
+      "Brindle Beacon is 38 metres tall."
+    ],
+    "question": "What is the height of Brindle Pier?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Brindle Pier is 52 metres tall.",
+      "Brindle Beacon is blue."
+    ],
+    "question": "When did Brindle Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Brindle Bell weighs 76 kilograms."
+    ],
+    "question": "Who cast Brindle Bell?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "missing",
+    "documents": [
+      "Brindle Beacon is blue."
+    ],
+    "question": "How heavy is Brindle Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Brindle Beacon is 38 metres tall.",
+      "Brindle Beacon is 67 metres tall."
+    ],
+    "question": "How tall is Brindle Beacon?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Brindle Beacon opened in 1916.",
+      "Brindle Beacon opened in 1937."
+    ],
+    "question": "When did Brindle Beacon open?",
+    "expected": null,
+    "setup": null
+  },
+  {
+    "category": "conflict",
+    "documents": [
+      "Brindle Bell weighs 76 kilograms.",
+      "Brindle Bell weighs 92 kilograms."
+    ],
+    "question": "How much does Brindle Bell weigh?",
+    "expected": null,
+    "setup": null
+  }
+]
