@@ -17,6 +17,10 @@ ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COM
        "GIT_COMMITTER_EMAIL": "t@t", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
 
 
+# GitHub's tests "passed" and the new code starts, unless a test says otherwise.
+PASSED = {"checks": lambda sha: "passed", "start_check": lambda root: (True, "")}
+
+
 def git(cwd, *args):
     out = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, env=ENV)
     assert out.returncode == 0, out.stderr
@@ -55,7 +59,7 @@ class TestGitUpdates(unittest.TestCase):
     def setUp(self):
         self.repos = GitRepos()
         os.environ.update({k: v for k, v in ENV.items() if k.startswith("GIT_")})
-        self.updater = Updater(self.repos.app)
+        self.updater = Updater(self.repos.app, **PASSED)
 
     def tearDown(self):
         self.repos.close()
@@ -125,7 +129,7 @@ class TestAppUpdates(unittest.TestCase):
         os.environ.update({k: v for k, v in ENV.items() if k.startswith("GIT_")})
         self.dir = tempfile.mkdtemp()
         self.state = AppState(os.path.join(self.dir, "brain.json"), online=False)
-        self.state.updater = Updater(self.repos.app)
+        self.state.updater = Updater(self.repos.app, **PASSED)
         self.restarted = threading.Event()
         self.state.restart = self.restarted.set
 
@@ -213,7 +217,8 @@ class TestDownloadedCopy(unittest.TestCase):
         self.outer = os.path.dirname(self.root)
         with open(os.path.join(self.root, "brain.json"), "w") as f:
             f.write('{"mine": true}')
-        self.updater = Updater(self.root, api_url=base + "/sha", zip_url=base + "/zip")
+        self.base = base
+        self.updater = Updater(self.root, api_url=base + "/sha", zip_url=base + "/zip", **PASSED)
 
     def tearDown(self):
         self.httpd.shutdown()
@@ -262,12 +267,8 @@ class TestDownloadedCopy(unittest.TestCase):
             FakeGitHub.sha = "abc1234def5678"
 
     def test_unreachable_github_is_an_error_message(self):
-        broken = Updater(self.root, api_url="http://127.0.0.1:9/sha", zip_url="http://127.0.0.1:9/zip")
+        broken = Updater(self.root, api_url="http://127.0.0.1:9/sha", zip_url="http://127.0.0.1:9/zip", **PASSED)
         self.assertTrue(broken.check()["error"])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestCheckThrottle(unittest.TestCase):
@@ -277,7 +278,7 @@ class TestCheckThrottle(unittest.TestCase):
             os.environ.update({k: v for k, v in ENV.items() if k.startswith("GIT_")})
             d = tempfile.mkdtemp()
             state = AppState(os.path.join(d, "brain.json"), online=False)
-            state.updater = Updater(repos.app)
+            state.updater = Updater(repos.app, **PASSED)
             self.assertFalse(state.update_status(check=True)["available"])
             repos.write(repos.dev, "app.txt", "two")
             repos.push("new")
@@ -285,3 +286,98 @@ class TestCheckThrottle(unittest.TestCase):
             self.assertTrue(state.update_status(check=True, force=True)["available"])  # the button looks anyway
         finally:
             repos.close()
+
+class TestOnlyTestedVersionsAreInstalled(unittest.TestCase):
+    def setUp(self):
+        self.repos = GitRepos()
+        os.environ.update({k: v for k, v in ENV.items() if k.startswith("GIT_")})
+        self.repos.write(self.repos.dev, "app.txt", "two")
+        self.repos.push("a change")
+
+    def tearDown(self):
+        self.repos.close()
+
+    def test_failed_or_unfinished_tests_block_the_update(self):
+        for state, words in (("failed", "tests failed"), ("pending", "Waiting"), ("unknown", "couldn't confirm")):
+            updater = Updater(self.repos.app, checks=lambda sha, s=state: s, start_check=PASSED["start_check"])
+            status = updater.check()
+            self.assertTrue(status["available"])
+            self.assertFalse(status["can_update"])
+            self.assertIn(words, status["why_not"])
+            with self.assertRaises(UpdateError):
+                updater.apply()
+            with open(os.path.join(self.repos.app, "app.txt")) as f:
+                self.assertEqual(f.read(), "one")
+
+    def test_the_exact_version_is_asked_about(self):
+        asked = []
+        updater = Updater(self.repos.app, checks=lambda sha: asked.append(sha) or "passed",
+                          start_check=PASSED["start_check"])
+        updater.apply()
+        self.assertEqual(asked[-1], git(self.repos.dev, "rev-parse", "HEAD"))
+
+    def test_a_version_that_fails_to_start_is_undone_and_not_tried_again(self):
+        before = git(self.repos.app, "rev-parse", "HEAD")
+        updater = Updater(self.repos.app, checks=PASSED["checks"], start_check=lambda root: (False, "ImportError"))
+        with self.assertRaises(UpdateError) as caught:
+            updater.apply()
+        self.assertIn("went back", str(caught.exception))
+        self.assertEqual(git(self.repos.app, "rev-parse", "HEAD"), before)
+        with open(os.path.join(self.repos.app, "app.txt")) as f:
+            self.assertEqual(f.read(), "one")
+        status = Updater(self.repos.app, **PASSED).check()
+        self.assertFalse(status["can_update"])
+        self.assertIn("failed its start-up check", status["why_not"])
+        self.repos.write(self.repos.dev, "app.txt", "three")  # a fixed version is installed as usual
+        self.repos.push("the fix")
+        self.assertTrue(Updater(self.repos.app, **PASSED).apply()["updated"])
+
+
+class TestUndoOfADownload(unittest.TestCase):
+    def setUp(self):
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), FakeGitHub)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.httpd.server_address[1]}"
+        self.root = tempfile.mkdtemp()
+        for name, text in (("app.txt", "old"), ("brain.json", '{"mine": true}')):
+            with open(os.path.join(self.root, name), "w") as f:
+                f.write(text)
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_files_are_put_back_and_new_ones_removed(self):
+        updater = Updater(self.root, api_url=self.base + "/sha", zip_url=self.base + "/zip",
+                          checks=PASSED["checks"], start_check=lambda root: (False, "SyntaxError"))
+        with self.assertRaises(UpdateError):
+            updater.apply()
+        with open(os.path.join(self.root, "app.txt")) as f:
+            self.assertEqual(f.read(), "old")
+        self.assertFalse(os.path.exists(os.path.join(self.root, "opachi", "x.py")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, VERSION_FILE)))
+        with open(os.path.join(self.root, "brain.json")) as f:
+            self.assertEqual(f.read(), '{"mine": true}')
+
+
+class TestStartUpCheck(unittest.TestCase):
+    def test_this_code_passes_and_broken_code_fails(self):
+        from opachi.updater import start_up_check
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertEqual(start_up_check(root), (True, ""))
+        broken = tempfile.mkdtemp()
+        try:
+            shutil.copytree(os.path.join(root, "opachi"), os.path.join(broken, "opachi"),
+                            ignore=shutil.ignore_patterns("__pycache__", "*.npz"))
+            with open(os.path.join(broken, "opachi", "model.py"), "a") as f:
+                f.write("\ndef broken(:\n")
+            ok, problem = start_up_check(broken)
+            self.assertFalse(ok)
+            self.assertIn("SyntaxError", problem)
+        finally:
+            shutil.rmtree(broken, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

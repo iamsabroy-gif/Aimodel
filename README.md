@@ -68,7 +68,7 @@ the environment). To start fresh, delete `brain.json`, `brain.neural.npz`, `brai
 3-million-parameter writer loaded uses about 64 MB of memory. A typical answer takes about 7 ms with
 1,000 sentences read, about 50 ms with 5,000 and about 200 ms with 20,000 (`tests/test_speed.py` fails if
 5,000 sentences ever take more than 300 ms again). The first answer after you teach it something is slower
-(about half a second at 5,000 sentences), because its search indexes are rebuilt. A full `/evaluate` takes
+(about 0.6 seconds at 5,000 sentences), because its search indexes are rebuilt. A full `/evaluate` takes
 about 20 seconds.
 
 **Training the writer on the Mac** needs PyTorch (`pip install torch`) and is the one heavy job:
@@ -152,6 +152,13 @@ when nothing is running, brings in the new code and restarts. Switch it off if y
   over this folder; your brain files are not in the ZIP, so they stay.
 - What gets updated is the copy the server runs from (your computer, or your phone if you run it in Termux), so the
   phone's browser shows the new version as soon as that server has restarted.
+- **Only tested versions are installed.** Before installing, it asks GitHub whether the tests passed for that exact
+  version. If they failed, are still running, or it can't tell, it waits and says why (set `OPACHI_REQUIRE_TESTS=0`
+  for a copy of the code that has no tests on GitHub).
+- **A version that won't start is undone.** After copying the new code in, it starts that code once in a separate
+  process (it loads everything and answers one question) before restarting. If that fails, it puts the previous
+  version back, keeps running, and never tries that version again. A downloaded copy keeps the replaced files in
+  `.opachi_previous/` until the next update.
 - An update that needs a new Python package says so on the next run (`pip install -r requirements.txt`); the updater does
   not install packages.
 - The first time, on a copy from before this feature, run `git pull` once and restart; after that it takes care of itself.
@@ -223,6 +230,11 @@ set because its errors informed the comparison, summary and follow-up fixes. Run
 | everyday (built against) | 12 of 23 right, 1 wrong | 23 of 23, 0 wrong |
 | everyday2 (regression) | 13 of 22 right, 3 wrong | 22 of 22, 0 wrong |
 
+`sample_data/everyday3` is the current **holdout**: six original articles (Ada Lovelace, Charles Darwin, the Danube,
+the Rhine, the barn owl, Mount Etna) and 40 questions written before the fixes that followed it. Look only at its
+totals, never at its misses, or it stops measuring anything. It scored 27 of 34 with 4 wrong before those fixes and
+28 of 34 with 3 wrong after, declining all 6 it should both times.
+
 Both declined all 5 requests they should (a poem, a translation, things never read).
 
 The fictional towns in `sample_data/dialogue` test topic changes, names at sentence starts and population
@@ -244,6 +256,9 @@ shows both sources. A positive rating cannot turn that warning into a taught ans
 The same goes for numbers: if it read "The tower is 34 metres tall" in one place and "67 metres tall" in another,
 it answers "My sources disagree:" and quotes both, instead of picking one. What you tell it yourself is an update,
 not a disagreement: "Rex is 6 years old" replaces your earlier "Rex is 5 years old".
+
+Yes/no questions are answered from a sentence that says so: "Did Marie Curie win a Nobel Prize?" gets
+"Probably yes." with the sentence quoted ("Probably", because it matches words, not meaning).
 
 "He" and "she" are remembered separately, so after "My brother Arjun works in Pune" and a question about
 Marie Curie, "Where does he work?" still means Arjun. "What time is it?" and "What day is it?" are read from

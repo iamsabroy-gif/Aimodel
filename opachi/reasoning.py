@@ -82,7 +82,7 @@ _STOP_OBJ = {"which", "who", "whom", "because", "while", "whereas", "although", 
 _KIND_OF = {"type", "kind", "sort", "form", "member", "species", "group", "part", "example"}
 _CHUNK_END = {"that", "which", "who", "used", "with", "of", "in", "for", "by", "to", "from",
               "and", "or", "on", "at", "as", "into", "using", "when", "where", "called"}
-_TOKEN = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?[\w'’\-]*|[A-Za-z0-9][\w'’\-]*|[,;:]")  # "8,848" is one number
+_TOKEN = re.compile(r"\d+(?:,\d{3})*(?:\.\d+)?%?[\w'’\-]*|[A-Za-z0-9][\w'’\-]*|[,;:]")  # "8,848" is one number
 PERSONAL = {"i", "me", "my", "mine", "myself", "i'm"}
 
 

@@ -21,6 +21,7 @@ A child doesn't just store everything. This module adds the missing steps:
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 import re
 import time
 import urllib.error
@@ -86,6 +87,7 @@ def _article(word: str) -> str:
 _NUMBER_IN_TEXT = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
+@lru_cache(maxsize=100_000)
 def number_template(sentence: str):
     """('alderwick beacon is # metres tall', ('34',)) - or (None, ()) for a sentence without numbers, or one
     too short to be sure two such sentences say the same thing."""

@@ -115,6 +115,7 @@ _WHERE_HINT = re.compile(r"\b(lies|lie|located|situated|found|lives|live|inhabit
                          r"widespread|range|indigenous|endemic|inhabit\w*|where)\b", re.I)
 
 
+_AUXILIARY = {"did", "does", "do", "has", "have", "had"}  # "Did she win a Nobel Prize?" as well as "Is it ...?"
 _DENIES = re.compile(r"\b(not|no|never|none|cannot|neither|nor|only|except|unlike|without|rarely)\b|n't", re.I)
 def _speaks_as_i(sentence: str) -> bool:
     """First person ("I like it") but not a name with a numeral ("Francis I")."""
@@ -694,10 +695,19 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
     def _knowledge_index(self):
         size = len(self.knowledge)
         if self._tfidf_cache is None or self._tfidf_cache[0] != size:
-            toks = [tokenize(k["text"]) for k in self.knowledge]
-            stems = [{stem(t) for t in tk} | {stem(t[:-2]) for t in tk if len(t) > 6 and t.endswith("ed")}
-                     for tk in toks]  # "eight-limbed" also counts as "limb"
-            self._tfidf_cache = (size, TfidfIndex([[stem(t) for t in tk] for tk in toks]), toks, stems)
+            # Each sentence's words are worked out once: after you teach me something only the new one is.
+            memo = self.__dict__.setdefault("_sentence_words", {})
+            if len(memo) > 2 * size + 1000:
+                memo.clear()
+            for k in self.knowledge:
+                if k["text"] not in memo:
+                    tk = tokenize(k["text"])
+                    memo[k["text"]] = (tk, [stem(t) for t in tk],
+                                       {stem(t) for t in tk} | {stem(t[:-2]) for t in tk
+                                                                if len(t) > 6 and t.endswith("ed")})
+            rows = [memo[k["text"]] for k in self.knowledge]  # "eight-limbed" also counts as "limb"
+            toks, stems = [r[0] for r in rows], [r[2] for r in rows]
+            self._tfidf_cache = (size, TfidfIndex([r[1] for r in rows]), toks, stems)
         _, index, toks, stems = self._tfidf_cache
         key = (size, self.neural.version)
         if self._vector_cache is None or self._vector_cache[0] != key:
@@ -1175,15 +1185,19 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
     def _said_so(self, text: str):
         """"Are octopuses venomous?" when a studied sentence says exactly that (and nothing denies it)."""
         words = tokenize(text)
-        if len(words) < 3 or words[0] not in rsn.BE:
+        if len(words) < 3 or words[0] not in rsn.BE | _AUXILIARY:
             return None
-        wanted = {stem(w) for w in keywords(text)}
+        if _DENIES.search(text):
+            return None  # "Did she not ...?" is too easy to get backwards
+        past = words[0] in ("did", "was", "were", "had")
+        # each word asked about, with the ways a sentence may write it ("win" is also "won")
+        wanted = [{stem(w)} | ({stem(f) for f in past_forms(w)} if past else set()) for w in keywords(text)]
         if len(wanted) < 2:
             return None
         for entry in self.knowledge:
             for clause in re.split(r";|,\s+(?:and|but|though|although|while|whereas)\s+", rsn.clean(entry["text"])):
                 heard = {stem(t) for t in tokenize(clause)}
-                if (wanted <= heard and not _DENIES.search(clause)
+                if (all(forms & heard for forms in wanted) and not _DENIES.search(clause)
                         and len(clause.split()) <= 30):
                     step = {"kind": "evidence", "text": entry["text"], "source": entry["source"],
                             "sentence": entry["text"]}

@@ -77,6 +77,15 @@ def _roots(text: str) -> frozenset[str]:
     return frozenset(_root(w) for w in keywords(text))
 
 
+def _own_its(words: list[str]) -> bool:
+    """'What gives skin its color?': 'its' belongs to the word just before it, not to the last topic.
+    ('How long is its day?' still means the last topic.)"""
+    if "it" in words or "its" not in words:
+        return False
+    before = words[words.index("its") - 1] if words.index("its") else ""
+    return bool(before) and before not in STOPWORDS
+
+
 def _count(word: str) -> int | None:
     word = word.lower()
     return int(word) if word.isdigit() else _WORDS.get(word)
@@ -438,8 +447,11 @@ class EverydayMixin:
                 asked = q[:spot.start()] + new + q[spot.end():]
                 return asked, f"Took '{text.strip()}' to mean: {asked}"
         words = tokenize(text)
-        if self._named(text) or _EMPTY_IT.search(text):
+        if _EMPTY_IT.search(text):
             return text, None
+        named = self._named(text)
+        # "Did she win a Nobel Prize?" names a prize, not a person: 'she' still needs spelling out
+        names_a_person = any(self._is_person(n) is not None for n in named)
         person = ctx.get("person")
         said = {_PERSON_WORDS[w] for w in words if w in _PERSON_WORDS}
         if len(said) == 1 and person and person[1] not in ("?", *said):
@@ -448,13 +460,13 @@ class EverydayMixin:
             person = (earlier, next(iter(said))) if earlier else person
         thing = ctx.get("thing")
         out, used = text, None
-        if person and any(w in _PERSON_WORDS for w in words):
+        if person and not names_a_person and any(w in _PERSON_WORDS for w in words):
             name, gender = person
             said = {_PERSON_WORDS[w] for w in words if w in _PERSON_WORDS}
             if gender == "?" or said == {gender}:
                 out = self._replace_pronouns(out, set(_PERSON_WORDS), name)
                 used = name
-        elif thing and any(w in _THING_WORDS for w in words):
+        elif thing and not named and any(w in _THING_WORDS for w in words) and not _own_its(words):
             out = self._replace_pronouns(out, _THING_WORDS, thing)
             used = thing
         if used is None or out == text:

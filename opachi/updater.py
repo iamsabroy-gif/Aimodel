@@ -14,6 +14,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -29,13 +30,57 @@ REPO = env("REPO", "iamsabroy-gif/Aimodel")
 BRANCH = env("BRANCH", "main")
 API_URL = env("API_URL", f"https://api.github.com/repos/{REPO}/commits/{BRANCH}")
 ZIP_URL = env("ZIP_URL", f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}")
+CHECKS_URL = env("CHECKS_URL", f"https://api.github.com/repos/{REPO}/commits/{{sha}}/check-runs")
 MAX_ZIP = 120_000_000
 VERSION_FILE = ".aimodel_version"  # kept from before the rename: copies already have it
+BACKUP_DIR = ".opachi_previous"    # the files an update replaced, so a failed update can be undone
+BAD_FILE = ".opachi_bad_version"   # a version that failed its start-up check here: never installed again
+# Run by the new code, in its own process, before the app restarts into it.
+SMOKE = """
+import opachi.server, opachi.cli
+from opachi.model import LearningModel
+m = LearningModel(seed=0)
+m.add_document("Rex is a dog. Rex lives in Leeds.", "check.txt")
+assert "Leeds" in (m.respond("Where does Rex live?", learn=False)[0] or "")
+"""
 UA = {"User-Agent": "Opachi-updater"}
 
 
 class UpdateError(Exception):
     """Something the person can act on; the message says what."""
+
+
+def github_checks(sha: str, url: str | None = None) -> str:
+    """'passed', 'failed', 'pending' or 'unknown': what GitHub's tests said about this exact version."""
+    try:
+        req = urllib.request.Request((url or CHECKS_URL).format(sha=sha),
+                                     headers={**UA, "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            runs = json.loads(r.read(2_000_000)).get("check_runs", [])
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, AttributeError):
+        return "unknown"
+    if not runs:
+        return "pending"  # tests start a few seconds after a push
+    if any(r.get("status") == "completed" and r.get("conclusion") not in ("success", "neutral", "skipped")
+           for r in runs):
+        return "failed"
+    return "passed" if all(r.get("status") == "completed" for r in runs) else "pending"
+
+
+def start_up_check(root: str) -> tuple[bool, str]:
+    """Load the new code in its own process and answer one question. (ok, what went wrong)."""
+    if not os.path.exists(os.path.join(root, "opachi", "__init__.py")):
+        return True, ""  # nothing of Opachi's to check here
+    env_vars = {**os.environ, "PYTHONPATH": root + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    try:
+        done = subprocess.run([sys.executable, "-c", SMOKE], cwd=root, env=env_vars, capture_output=True,
+                              text=True, timeout=180)
+    except subprocess.TimeoutExpired:
+        return False, "the new version took too long to start"
+    if done.returncode != 0:
+        lines = (done.stderr or done.stdout).strip().splitlines()
+        return False, lines[-1] if lines else "the new version failed to start"
+    return True, ""
 
 
 def _git(root: str, *args: str, timeout: float = 40.0) -> str:
@@ -55,9 +100,15 @@ SUBDIR = "Aimodel/"  # where the project lives inside the GitHub repo
 
 
 class Updater:
-    def __init__(self, root: str, api_url: str | None = None, zip_url: str | None = None) -> None:
+    def __init__(self, root: str, api_url: str | None = None, zip_url: str | None = None,
+                 checks=None, start_check=None) -> None:
+        """`checks(sha)` says whether GitHub's tests passed for a version (set OPACHI_REQUIRE_TESTS=0 to skip
+        that, e.g. for a fork without tests); `start_check(root)` tries the new code before the app restarts."""
         self.root = os.path.abspath(root)
         self.api_url, self.zip_url = api_url or API_URL, zip_url or ZIP_URL
+        if checks is None:
+            checks = github_checks if env("REQUIRE_TESTS", "1") != "0" else (lambda sha: "passed")
+        self.checks, self.start_check = checks, start_check or start_up_check
         self.mode = self._detect()
         self.last = {"checked": None, "error": None, "behind": 0, "latest": None, "changes": []}
 
@@ -121,8 +172,9 @@ class Updater:
         ahead = int(_git(self.root, "rev-list", "--count", f"{upstream}..HEAD") or 0)
         changes = _git(self.root, "log", "-n", "8", "--format=%s", f"HEAD..{upstream}").splitlines() if behind else []
         dirty = bool(_git(self.root, "status", "--porcelain", "--untracked-files=no"))
-        self.last.update(behind=behind, ahead=ahead, dirty=dirty, changes=changes,
-                         latest=_git(self.root, "rev-parse", "--short=7", upstream))
+        full = _git(self.root, "rev-parse", upstream)
+        self.last.update(behind=behind, ahead=ahead, dirty=dirty, changes=changes, latest=full[:7], full=full,
+                         tests=self.checks(full) if behind else None)
 
     def _check_download(self) -> None:
         try:
@@ -135,7 +187,8 @@ class Updater:
             raise UpdateError("GitHub gave an answer I couldn't read.")
         mine = self.current()["commit"]
         newer = mine == "unknown" or not latest.startswith(mine)
-        self.last.update(behind=1 if newer else 0, ahead=0, dirty=False, latest=latest[:7],
+        self.last.update(behind=1 if newer else 0, ahead=0, dirty=False, latest=latest[:7], full=latest[:40],
+                         tests=self.checks(latest[:40]) if newer else None,
                          changes=["There is a newer version (I can't list what changed in a downloaded copy)."]
                          if newer else [])
 
@@ -145,14 +198,20 @@ class Updater:
         problem = self.last.get("error")
         can = behind > 0 and not problem
         why = ""
-        if self.mode == "git" and behind > 0:
-            if self.last.get("dirty"):
-                can, why = False, "You have changed files in this copy, so I won't overwrite them."
-            elif self.last.get("ahead"):
-                can, why = False, "This copy has changes that are not on GitHub, so it can't be fast-forwarded."
+        tests = self.last.get("tests")
+        if self.mode == "git" and behind > 0 and self.last.get("dirty"):
+            can, why = False, "You have changed files in this copy, so I won't overwrite them."
+        elif self.mode == "git" and behind > 0 and self.last.get("ahead"):
+            can, why = False, "This copy has changes that are not on GitHub, so it can't be fast-forwarded."
+        elif behind > 0 and self.last.get("full") and self.last["full"] == self._bad():
+            can, why = False, "This version failed its start-up check here, so I'm staying on the one that works."
+        elif behind > 0 and tests != "passed":
+            can, why = False, {"failed": "GitHub's tests failed for this version, so I won't install it.",
+                               "pending": "Waiting for GitHub's tests on this version to finish."}.get(
+                tests, "I couldn't confirm that GitHub's tests passed for this version, so I'll try again later.")
         return {"mode": self.mode, "current": info, "latest": self.last.get("latest"), "behind": behind,
                 "changes": self.last.get("changes", []), "available": behind > 0, "can_update": can,
-                "why_not": why, "error": problem, "checked": self.last.get("checked")}
+                "why_not": why, "error": problem, "checked": self.last.get("checked"), "tests": tests}
 
     # -- do it
     def apply(self) -> dict:
@@ -165,15 +224,38 @@ class Updater:
             return {"updated": False, "message": "Already up to date.", "current": st["current"]}
         if not st["can_update"]:
             raise UpdateError(st["why_not"] or "I can't update this copy.")
+        target = self.last.get("full")
         if self.mode == "git":
             _, upstream = self._branch()
+            previous = _git(self.root, "rev-parse", "HEAD")
             _git(self.root, "merge", "--ff-only", "--quiet", upstream)
+            undo = lambda: _git(self.root, "reset", "--keep", "--quiet", previous)  # noqa: E731
         else:
-            self._apply_download()
+            undo = self._apply_download()
+        ok, problem = self.start_check(self.root)
+        if not ok:
+            undo()
+            self._mark_bad(target)
+            self.last.update(behind=0, changes=[])
+            raise UpdateError(f"The new version failed its start-up check ({problem}), so I went back to the "
+                              "previous one. I won't try that version again.")
         self.last.update(behind=0, changes=[])
         return {"updated": True, "message": "Updated.", "current": self.current()}
 
-    def _apply_download(self) -> None:
+    def _bad(self) -> str:
+        try:
+            with open(os.path.join(self.root, BAD_FILE), encoding="utf-8") as f:
+                return f.read().strip()
+        except OSError:
+            return ""
+
+    def _mark_bad(self, sha: str | None) -> None:
+        if sha:
+            with open(os.path.join(self.root, BAD_FILE), "w", encoding="utf-8") as f:
+                f.write(sha)
+
+    def _apply_download(self):
+        """Copy the new files in; returns a function that undoes it."""
         try:
             req = urllib.request.Request(self.zip_url, headers=UA)
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -206,10 +288,23 @@ class Updater:
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 with archive.open(name) as src, open(target, "wb") as dst:
                     shutil.copyfileobj(src, dst)
+            backup = os.path.join(self.root, BACKUP_DIR)
+            shutil.rmtree(backup, ignore_errors=True)  # only the last update can be undone
+            added = []
+            version = os.path.join(self.root, VERSION_FILE)
+            if os.path.exists(version):
+                os.makedirs(backup, exist_ok=True)
+                shutil.copyfile(version, os.path.join(backup, VERSION_FILE))
             for folder, _, files in os.walk(staged):
                 for file in files:
                     src = os.path.join(folder, file)
-                    dest = os.path.join(self.root, os.path.relpath(src, staged))
+                    rel = os.path.relpath(src, staged)
+                    dest = os.path.join(self.root, rel)
+                    if os.path.exists(dest):  # keep the old file until the new code has started once
+                        os.makedirs(os.path.dirname(os.path.join(backup, rel)), exist_ok=True)
+                        shutil.copyfile(dest, os.path.join(backup, rel))
+                    else:
+                        added.append(dest)
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
                     tmp = dest + ".update"
                     shutil.copyfile(src, tmp)
@@ -218,3 +313,24 @@ class Updater:
             shutil.rmtree(staged, ignore_errors=True)
         with open(os.path.join(self.root, VERSION_FILE), "w", encoding="utf-8") as f:
             json.dump({"commit": self.last.get("latest") or "", "date": time.strftime("%Y-%m-%d")}, f)
+
+        def undo() -> None:
+            """Put back the files this update replaced and remove the ones it added."""
+            for path in added:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            if not os.path.exists(os.path.join(backup, VERSION_FILE)):
+                try:
+                    os.remove(version)
+                except OSError:
+                    pass
+            for folder, _, files in os.walk(backup):
+                for file in files:
+                    src = os.path.join(folder, file)
+                    dest = os.path.join(self.root, os.path.relpath(src, backup))
+                    tmp = dest + ".undo"
+                    shutil.copyfile(src, tmp)
+                    os.replace(tmp, dest)
+        return undo

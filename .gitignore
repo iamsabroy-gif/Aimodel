@@ -11,3 +11,5 @@ writer_data/
 aimodel_settings.json
 
 hf_data/
+.opachi_previous/
+.opachi_bad_version
