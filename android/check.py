@@ -1,0 +1,123 @@
+"""Uses the installed app the way a person would, in an emulator: python android/check.py app-release.apk screenshots
+
+Install, chat, load a notes file, back up, close and reopen, break something, restore.
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+
+def adb(*args, check=True, binary=False):
+    done = subprocess.run(["adb", *args], capture_output=True, timeout=240)
+    if check and done.returncode:
+        raise RuntimeError(f"adb {args}: {done.stderr.decode()} {done.stdout.decode()}")
+    return done.stdout if binary else done.stdout.decode(errors="replace")
+
+
+def screen():
+    """[(text, resource id, class, (x, y))] for everything on the screen now."""
+    adb("shell", "rm", "-f", "/sdcard/ui.xml")
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+    try:
+        tree = ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml", check=False))
+    except ET.ParseError:
+        return []
+    found = []
+    for n in tree.iter("node"):
+        x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", n.get("bounds")))
+        text = n.get("text") or n.get("content-desc") or ""
+        if x2 > x1 and y2 > y1:
+            found.append((text, n.get("resource-id", ""), n.get("class", ""), ((x1 + x2) // 2, (y1 + y2) // 2)))
+    return found
+
+
+def wait(pattern, seconds=60, last=False):
+    """Where the text matching `pattern` is, once it shows."""
+    end = time.time() + seconds
+    seen = []
+    while time.time() < end:
+        seen = screen() or seen
+        hits = [s for s in seen if re.search(pattern, s[0]) or re.search(pattern, s[1])]
+        if hits:
+            return hits[-1 if last else 0]
+        time.sleep(1)
+    picture("failed")
+    print(adb("logcat", "-d", "-s", "Opachi", "python.stderr", "AndroidRuntime", "chromium", check=False)[-4000:])
+    raise SystemExit(f"FAILED: {pattern!r} did not show. On the screen: {[s[0] for s in seen if s[0]]}")
+
+
+def tap(pattern, seconds=60, last=False):
+    x, y = wait(pattern, seconds, last)[3]
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1)
+
+
+def picture(name):
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, name + ".png"), "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", binary=True))
+
+
+def say(text, answer):
+    tap(r"^msg$|:id/msg$|^Message Opachi$")
+    adb("shell", "input", "text", text.replace(" ", "%s").replace("?", r"\?"))
+    adb("shell", "input", "keyevent", "66")
+    wait(answer)
+    print("ok:", text)
+
+
+def launch():
+    adb("shell", "am", "start", "-W", "-n", "app.opachi/.MainActivity")
+    began = time.time()
+    wait(r"^Message Opachi$|^msg$", 90)
+    print(f"ok: opened in about {time.time() - began:.0f} s")
+
+
+APK, OUT = sys.argv[1], sys.argv[2]
+adb("install", "-r", APK)
+notes = "/sdcard/Download/notes.txt"
+with open("notes.txt", "w") as f:
+    f.write("The car insurance expires on 14 March 2027.\nMy dentist is Dr Mehta.\n")
+adb("push", "notes.txt", notes)
+adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + notes)
+
+launch()
+say("My sister Priya lives in Delhi", "Got it: Your sister Priya lives in Delhi")
+say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
+picture("1-chat")
+
+tap("Train$")
+tap("Tap to choose files")
+tap(r"^notes\.txt$")
+wait(r"(?i)learn|read|sentence", 60)
+time.sleep(3)
+picture("2-train")
+tap("Chat$")
+say("When does the car insurance expire?", r"14 March 2027")
+
+tap("Brain$")
+wait("^app 1")
+picture("3-brain")
+tap("^Save a backup$")
+tap("(?i)^save$", last=True)
+time.sleep(4)
+wait("^Save a backup$")
+print("ok: backup saved")
+
+adb("shell", "am", "force-stop", "app.opachi")
+launch()
+say("My sister Priya lives in Pune", "Pune")
+tap("Brain$")
+tap("^Restore$")
+tap("^OK$")
+tap(r"^opachi-backup\.zip$")
+time.sleep(4)
+wait(r"^Message Opachi$|^msg$", 60)
+say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
+picture("4-restored")
+print("ok: closed, reopened and restored")
+crashes = adb("logcat", "-d", "-b", "crash")
+assert "app.opachi" not in crashes, crashes

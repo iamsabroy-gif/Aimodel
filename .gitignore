@@ -13,3 +13,12 @@ aimodel_settings.json
 hf_data/
 .opachi_previous/
 .opachi_bad_version
+
+# Android build
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore
+*.apk

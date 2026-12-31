@@ -1,0 +1,67 @@
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+// The Python code is the repo's own opachi/ folder; only what the app needs is copied in.
+def pythonCode = layout.buildDirectory.dir("opachi-python")
+def copyPython = tasks.register("copyPython", Sync) {
+    from("../../opachi") {
+        into "opachi"
+        exclude "**/__pycache__/**", "train_writer.py"
+    }
+    into pythonCode
+}
+
+android {
+    namespace "app.opachi"
+    compileSdk 35
+    defaultConfig {
+        applicationId "app.opachi"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+        // phones since about 2017, and the emulator; -Pabi=arm64-v8a makes a smaller file for phones only
+        ndk { abiFilters(*(findProperty("abi") ?: "arm64-v8a,x86_64").split(",")) }
+    }
+    signingConfigs {
+        release {  // the key is private: it is never in the repo
+            if (System.getenv("OPACHI_KEYSTORE")) {
+                storeFile file(System.getenv("OPACHI_KEYSTORE"))
+                storePassword System.getenv("OPACHI_KEY_PASSWORD")
+                keyAlias "opachi"
+                keyPassword System.getenv("OPACHI_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("OPACHI_KEYSTORE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint { checkReleaseBuilds false }
+}
+
+chaquopy {
+    defaultConfig {
+        version "3.13"
+        pip {
+            install "numpy==2.6.0"
+            install "pypdf==7.4.2"
+        }
+        extractPackages "opachi"  // it opens its own data files and pages
+    }
+    sourceSets {
+        main { srcDir pythonCode.get().asFile }
+    }
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("PythonSources")) dependsOn copyPython
+}

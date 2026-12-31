@@ -50,6 +50,7 @@ button.primary,button.secondary{border-radius:12px;padding:11px 16px;font:inheri
 button.primary{background:var(--accent);color:var(--accent-text)}
 button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 button:disabled{opacity:.5}
+[hidden]{display:none!important}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
 .card h2{font-size:15px;margin:0 0 4px}
 .card p{color:var(--dim);font-size:14px;margin:0 0 10px}
@@ -140,12 +141,17 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
   <section id="brain">
     <div class="card">
       <h2>App version</h2>
-      <dl><dt>This copy</dt><dd id="verNow">…</dd><dt>On GitHub</dt><dd id="verLatest">…</dd></dl>
+      <dl><dt>This copy</dt><dd id="verNow">…</dd><dt id="verLatestT">On GitHub</dt><dd id="verLatest">…</dd></dl>
       <ul class="changes" id="verChanges"></ul>
-      <label class="sw">Update automatically<input type="checkbox" id="autoUpdate" style="width:auto"></label>
-      <div class="note">When new code is pushed to GitHub, this copy brings it in and restarts by itself (not while a task is running).</div>
-      <div class="row"><button class="secondary" id="checkBtn">Check for updates</button><button class="primary" id="updateBtn2" disabled>Update now</button></div>
+      <label class="sw" id="autoRow">Update automatically<input type="checkbox" id="autoUpdate" style="width:auto"></label>
+      <div class="note" id="autoNote">When new code is pushed to GitHub, this copy brings it in and restarts by itself (not while a task is running).</div>
+      <div class="row" id="updateRow"><button class="secondary" id="checkBtn">Check for updates</button><button class="primary" id="updateBtn2" disabled>Update now</button></div>
       <div class="note" id="verNote"></div>
+    </div>
+    <div class="card" id="backupCard" hidden>
+      <h2>Backup</h2>
+      <div class="note">Your notes are only on this phone. Removing the app deletes them, so save a copy now and then. The copy is not encrypted.</div>
+      <div class="row"><button class="secondary" id="backupBtn">Save a backup</button><button class="secondary" id="restoreBtn">Restore</button></div>
     </div>
     <div class="card"><h2>Brain</h2><dl id="stats"></dl></div>
     <div class="card">
@@ -355,6 +361,12 @@ $("forgetBtn").onclick = async () => {
 let loadedCommit = null, updating = false;
 function showUpdate(u) {
   const bar = $("updateBar");
+  if (u.app) {  // installed as an Android app: a new version is a new app file
+    for (const id of ["autoRow", "autoNote", "updateRow", "verLatestT", "verLatest"]) $(id).hidden = true;
+    $("verNow").textContent = u.current.commit;
+    $("verNote").textContent = "To update, install the new app file over this one. Your notes stay.";
+    return;
+  }
   $("verNow").textContent = u.current.commit + (u.current.date ? " · " + u.current.date : "");
   $("verLatest").textContent = u.error ? "can't check" : (u.latest || "…");
   $("autoUpdate").checked = !!u.auto;
@@ -416,7 +428,11 @@ setInterval(() => { if (!document.hidden) checkUpdate(true); }, 5 * 60 * 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(true); });
 setTimeout(() => checkUpdate(true), 1500);
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+if (window.OpachiPhone) {  // inside the Android app
+  $("backupCard").hidden = false;
+  $("backupBtn").onclick = () => OpachiPhone.backup();
+  $("restoreBtn").onclick = () => { if (confirm("Replace everything Opachi knows now with the backup?")) OpachiPhone.restore(); };
+} else if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 refresh();
 </script>
 </body>

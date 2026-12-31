@@ -88,7 +88,20 @@ python -m opachi.train_writer --data writer_data --size small --device mps
 
 ## Run it on Android
 
-**Pydroid 3 (easiest):** install *Pydroid 3* from the Play Store, then
+**The Opachi app (easiest).** One file to install, nothing else needed: the model runs inside the app, on the phone
+(Android 7 or newer, 64-bit). Open the `.apk` file on the phone and allow the install when Android asks.
+
+- Your notes stay on the phone. Web lookups start **off**; switch them on in **Brain** if you want them.
+- **Brain > Save a backup** writes everything it knows to one file you choose, and **Restore** brings it back. Removing
+  the app deletes its notes, so save a backup first. The file is not encrypted.
+- To update, install a newer app file over the old one; your notes stay. The app does not update itself from GitHub.
+
+To build it yourself (Android SDK, JDK 17+, Gradle 8.13+ and Python 3.13):
+`cd android && gradle assembleRelease -Pabi=arm64-v8a`. Set `OPACHI_KEYSTORE` and `OPACHI_KEY_PASSWORD` to sign it with
+your own key (alias `opachi`). Android only installs an update signed with the same key as the app it replaces, so keep
+that key safe and never commit it. Raise `versionCode` in `android/app/build.gradle` for each new version.
+
+**Pydroid 3:** install *Pydroid 3* from the Play Store, then
 Menu → Pip → install `numpy`. Download this repo as a ZIP (Code → Download
 ZIP), unzip it, open `run.py` in Pydroid and press ▶.
 
