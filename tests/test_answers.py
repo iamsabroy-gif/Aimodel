@@ -5,6 +5,7 @@ import unittest
 
 from opachi.chat_release_trial import correct, run, score
 from opachi.model import LearningModel
+from opachi.writer import verdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -83,12 +84,12 @@ class TestYesNoFromText(unittest.TestCase):
                        "The waggle dance was explained by Karl von Frisch, who won a Nobel Prize in 1973.")
 
     def test_a_sentence_that_says_so(self):
-        self.assertIn("yes", ask(self.m, "Did Marie Curie win a Nobel Prize?").lower())
-        self.assertIn("yes", ask(self.m, "Did Marie Curie die in 1934?").lower())
+        for q in ("Did Marie Curie win a Nobel Prize?", "Did Marie Curie die in 1934?"):
+            self.assertIn(verdict(ask(self.m, q)), ("yes", "probably yes"), q)
 
     def test_nothing_said_or_a_negated_question_is_not_a_yes(self):
-        self.assertNotIn("yes", (ask(self.m, "Did Marie Curie die in 1950?") or "").lower())
-        self.assertNotIn("yes", (ask(self.m, "Did Marie Curie not win a Nobel Prize?") or "").lower())
+        for q in ("Did Marie Curie die in 1950?", "Did Marie Curie not win a Nobel Prize?"):
+            self.assertNotIn(verdict(ask(self.m, q) or ""), ("yes", "probably yes"), q)
 
     def test_she_is_spelled_out_when_the_question_names_only_a_thing(self):
         self.m.respond("Who was Marie Curie?", learn=False)
