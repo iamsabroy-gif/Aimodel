@@ -1,0 +1,13 @@
+[
+ ["dates","When did the library reopen?",["The library reopened in March 2011.","The library closed in April 2009."],"The library reopened in March 2011."],
+ ["dates","Which month saw the ferry launch?",["The ferry launched in October.","The train launched in July."],"The ferry launched in October."],
+ ["quantities","How much flour does the recipe require?",["The recipe requires 160 grams of flour.","The recipe requires 80 grams of sugar."],"The recipe requires 160 grams of flour."],
+ ["quantities","How far is the summit from camp?",["The summit is six kilometres from camp.","The lake is two kilometres from camp."],"The summit is six kilometres from camp."],
+ ["comparisons","Which canoe is longer?",["The red canoe is longer than the blue canoe."],"The red canoe is longer than the blue canoe."],
+ ["comparisons","Which bridge is older?",["The elm bridge opened in 1910.","The ash bridge opened in 1922."],"The elm bridge is older."],
+ ["follow-up","When did Nora arrive? She arrived in June. Where did she arrive?",["Nora arrived in June.","Nora arrived in Lisbon."],"Nora arrived in Lisbon."],
+ ["follow-up","Who bought the vase? Emil bought it. What did he pay?",["Emil bought the vase.","Emil paid nine euros for the vase."],"Emil paid nine euros for the vase."],
+ ["missing","How tall is the lighthouse?",["The lighthouse was painted white."],""],
+ ["missing","When was the atlas printed?",["The atlas contains twelve maps."],""],
+ ["missing","How many passengers boarded?",[], ""]
+]
