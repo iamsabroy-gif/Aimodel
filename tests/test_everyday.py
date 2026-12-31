@@ -69,6 +69,36 @@ class TestFollowUps(unittest.TestCase):
         self.assertNotIn(" It ", self.m.respond("Tell me about Marie Curie", learn=False)[0])
 
 
+class TestPeopleAcrossTopics(unittest.TestCase):
+    def setUp(self):
+        self.m = model((CURIE, "Marie_Curie.txt"), (MARS, "Mars.txt"), (BEES, "Honeybee.txt"))
+
+    def ask(self, q):
+        return self.m.respond(q)[0] or ""
+
+    def test_she_means_the_sister_you_just_told_me_about(self):
+        self.ask("My sister Priya lives in Delhi")
+        self.assertIn("Delhi", self.ask("Where does she live?"))
+
+    def test_he_means_the_last_man_even_after_a_question_about_a_woman(self):
+        self.ask("My brother Arjun works in Pune")
+        self.ask("Who was Marie Curie?")
+        reply = self.ask("Where does he work?")
+        self.assertIn("Pune", reply)
+        self.assertNotIn("radioactive", reply)
+        self.assertIn("1934", self.ask("When did she die?"))
+
+    def test_who_was_asks_about_a_person(self):
+        self.ask("Who was Karl von Frisch?")
+        self.assertIn("Karl von Frisch", self.ask("What did he do?"))
+
+    def test_it_in_what_time_is_it_means_nothing(self):
+        self.ask("What is Mars?")
+        reply = self.ask("What time is it?")
+        self.assertNotIn("Mars", reply)
+        self.assertIn("clock", reply)
+
+
 class TestCompare(unittest.TestCase):
     def setUp(self):
         self.m = model((MARS, "Mars.txt"), (VENUS, "Venus.txt"))

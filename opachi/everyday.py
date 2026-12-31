@@ -11,6 +11,7 @@ import math
 import os
 import re
 from collections import Counter
+from functools import lru_cache
 
 from . import reasoning as rsn
 from .quantities import find_names
@@ -47,6 +48,15 @@ _HERE = {"this", "it", "that", "this article", "that article", "the article", "t
 _PERSON_WORDS = {"he": "m", "him": "m", "his": "m", "she": "f", "her": "f", "hers": "f"}
 _THING_WORDS = {"it", "its"}
 _WHAT_ABOUT = re.compile(r"^(?:and\s+)?(?:what|how)\s+about\s+(?P<x>.+?)[\s?.!]*$|^and\s+(?P<y>[^,?]{1,40}?)\s*\?$", re.I)
+# "it" that stands for nothing: never replace it with the last topic.
+_EMPTY_IT = re.compile(r"\b(?:what (?:time|day|date|month|year) is it|how(?:'s| is) it going|is it (?:raining|snowing|"
+                       r"sunny|cold|hot|warm|late|early|night|morning|true|ok|okay|possible)|it(?:'s| is) (?:raining|"
+                       r"snowing|sunny|cold|hot|late|early|ok|okay))\b", re.I)
+_RELATIVE = re.compile(r"\b[Mm]y (sister|brother|mother|mum|mom|father|dad|wife|husband|son|daughter|aunt|uncle|"
+                       r"cousin|niece|nephew|grandmother|grandma|grandfather|grandpa|girlfriend|boyfriend|friend|"
+                       r"boss|colleague|neighbour|neighbor|teacher|partner)\s+([A-Z][\w'-]+)")
+_FEMALE = {"sister", "mother", "mum", "mom", "wife", "daughter", "aunt", "niece", "grandmother", "grandma", "girlfriend"}
+_MALE = {"brother", "father", "dad", "husband", "son", "uncle", "nephew", "grandfather", "grandpa", "boyfriend"}
 _NOT_POSSESSED = {"to", "in", "on", "at", "for", "with", "from", "by", "and", "or", "about", "as", "than", "if"}
 _CAPITALS = re.compile(r"\b[A-Z][\w'-]*(?:\s+(?:of\s+|de\s+|von\s+|van\s+)?[A-Z][\w'-]*)*")
 _LEADING = re.compile(r"^(?:(?:Who|What|When|Where|Which|Why|How|Is|Are|Was|Were|Did|Does|Do|Can|Compare|Tell|"
@@ -61,8 +71,10 @@ def _root(word: str) -> str:
     return s[:-1] if len(s) > 4 and s.endswith("e") else s
 
 
-def _roots(text: str) -> set[str]:
-    return {_root(w) for w in keywords(text)}
+@lru_cache(maxsize=200_000)
+def _roots(text: str) -> frozenset[str]:
+    """Remembered: the same sentences are checked again for every question."""
+    return frozenset(_root(w) for w in keywords(text))
 
 
 def _count(word: str) -> int | None:
@@ -353,7 +365,9 @@ class EverydayMixin:
             sentence = entry["text"]
             if amount.search(sentence) and terms <= _roots(sentence):
                 matches.append(entry)
-        if len(matches) != 1:
+        if len(matches) > 1:
+            return False  # several amounts: they may disagree, so no answer (not even from the usual search)
+        if not matches:
             return None
         e = matches[0]
         quote = e.get("original", e["text"])
@@ -424,9 +438,14 @@ class EverydayMixin:
                 asked = q[:spot.start()] + new + q[spot.end():]
                 return asked, f"Took '{text.strip()}' to mean: {asked}"
         words = tokenize(text)
-        if self._named(text):
+        if self._named(text) or _EMPTY_IT.search(text):
             return text, None
         person = ctx.get("person")
+        said = {_PERSON_WORDS[w] for w in words if w in _PERSON_WORDS}
+        if len(said) == 1 and person and person[1] not in ("?", *said):
+            # 'he' after talking about a woman: the last man we talked about, even on an earlier topic
+            earlier = ctx.get("people", {}).get(next(iter(said)))
+            person = (earlier, next(iter(said))) if earlier else person
         thing = ctx.get("thing")
         out, used = text, None
         if person and any(w in _PERSON_WORDS for w in words):
@@ -468,11 +487,34 @@ class EverydayMixin:
             self._context = ctx
             return
         subject = names[0]
-        # Don't silently reuse a person or thing from a previous topic.
+        # Don't silently reuse a person or thing from a previous topic, but remember who 'he' and 'she' were.
+        people = dict(ctx.get("people", {}))
         ctx = {"subject": subject, "question": question}
         gender = self._is_person(subject)
+        if gender is None:  # someone already called 'he' or 'she' in this conversation stays a person
+            gender = next((g for g, name in people.items() if name == subject), None)
+        if gender is None and re.match(r"^\s*who\s+(?:was|is|were)\b", question, re.I):
+            gender = "?"  # 'Who was Karl von Frisch?' asks about a person
         if gender is not None:
             ctx["person"] = (subject, gender)
+            if gender in ("m", "f"):
+                people[gender] = subject
         else:
             ctx["thing"] = subject
+        if people:
+            ctx["people"] = people
         self._context = ctx
+
+    def remember_person(self, statement: str) -> None:
+        """'My sister Priya lives in Delhi': the next 'she' means Priya."""
+        found = _RELATIVE.search(statement)
+        if not found:
+            return
+        relation, name = found[1].lower(), found[2]
+        gender = "f" if relation in _FEMALE else "m" if relation in _MALE else "?"
+        ctx = dict(getattr(self, "_context", None) or {})
+        people = dict(ctx.get("people", {}))
+        if gender != "?":
+            people[gender] = name
+        self._context = {"subject": name, "question": "", "person": (name, gender),
+                         **({"people": people} if people else {})}

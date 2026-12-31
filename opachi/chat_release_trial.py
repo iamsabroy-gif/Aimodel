@@ -25,12 +25,37 @@ def measured_answer(question, sentences):
     return None
 
 
-def run(cases, checkpoint):
-    writer = TinyTransformer.load(checkpoint)
+DISAGREE = "My sources disagree"
+
+
+def correct(case, reply):
+    """Right if it gives the expected words, or, when nothing should be given, declines or says its sources disagree."""
+    if case["expected"] is None:
+        return reply is None or reply.startswith(DISAGREE)
+    return bool(reply) and not reply.startswith(DISAGREE) and case["expected"].lower() in reply.lower()
+
+
+def score(rows):
+    """{mode: {category: [right, of]}} plus each mode's total."""
+    out = {}
+    for row in rows:
+        for mode, output in row["outputs"].items():
+            tally = out.setdefault(mode, {"total": [0, 0]})
+            for key in (row["case"]["category"], "total"):
+                cell = tally.setdefault(key, [0, 0])
+                cell[0] += correct(row["case"], output["reply"])
+                cell[1] += 1
+    return out
+
+
+def run(cases, checkpoint=None, modes=None):
+    """Each case in a fresh brain. Without a checkpoint the 'phase6' (writer) mode is skipped."""
+    writer = TinyTransformer.load(checkpoint) if checkpoint else None
+    modes = modes or (("default", "phase6", "property") if writer else ("default", "property"))
     rows = []
     for case in cases:
         outputs = {}
-        for mode in ("default", "phase6", "property"):
+        for mode in modes:
             model = LearningModel(seed=0)
             if mode == "phase6":
                 model.writer = writer
@@ -56,7 +81,11 @@ def run(cases, checkpoint):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for arg in ("fixture","checkpoint","output"):
-        parser.add_argument(arg)
+    parser.add_argument("fixture")
+    parser.add_argument("checkpoint", nargs="?", help="a writer .npz; leave out to test without a writer")
+    parser.add_argument("output", nargs="?", help="where to save every answer as JSON")
     args = parser.parse_args()
-    Path(args.output).write_text(json.dumps(run(json.loads(Path(args.fixture).read_text()),args.checkpoint),indent=2))
+    rows = run(json.loads(Path(args.fixture).read_text()), args.checkpoint)
+    if args.output:
+        Path(args.output).write_text(json.dumps(rows, indent=2))
+    print(json.dumps(score(rows), indent=2))

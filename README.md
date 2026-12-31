@@ -65,8 +65,11 @@ the environment). To start fresh, delete `brain.json`, `brain.neural.npz`, `brai
 `brain.eval.json`. Web lookups need internet (`--offline` turns them off).
 
 **What it costs** (measured on a Linux server; a 16 GB Mac has plenty of room): the whole chat with the
-3-million-parameter writer loaded uses about 64 MB of memory and answers in about 10 ms. A full
-`/evaluate` takes about 20 seconds.
+3-million-parameter writer loaded uses about 64 MB of memory. A typical answer takes about 7 ms with
+1,000 sentences read, about 50 ms with 5,000 and about 200 ms with 20,000 (`tests/test_speed.py` fails if
+5,000 sentences ever take more than 300 ms again). The first answer after you teach it something is slower
+(about half a second at 5,000 sentences), because its search indexes are rebuilt. A full `/evaluate` takes
+about 20 seconds.
 
 **Training the writer on the Mac** needs PyTorch (`pip install torch`) and is the one heavy job:
 
@@ -237,6 +240,23 @@ same question. Confidence is a heuristic score, not a measured probability.
 
 When direct facts both affirm and deny the same classification, Opachi reports the disagreement and
 shows both sources. A positive rating cannot turn that warning into a taught answer.
+
+The same goes for numbers: if it read "The tower is 34 metres tall" in one place and "67 metres tall" in another,
+it answers "My sources disagree:" and quotes both, instead of picking one. What you tell it yourself is an update,
+not a disagreement: "Rex is 6 years old" replaces your earlier "Rex is 5 years old".
+
+"He" and "she" are remembered separately, so after "My brother Arjun works in Pune" and a question about
+Marie Curie, "Where does he work?" still means Arjun. "What time is it?" and "What day is it?" are read from
+the device's clock (and never stored as a taught answer); the "it" there never means the last topic.
+
+A comparison is answered from one sentence that states it ("Jupiter is much bigger than Earth" answers "Is Jupiter
+bigger than Earth?" and "Is Earth bigger than Jupiter?") when no chain of comparisons settles it. A negated
+or contradicted comparison is left open.
+
+`tests/fixtures/chat_release.json` holds 100 short chats (20 patterns with five sets of names). Score them with
+`python -m opachi.chat_release_trial tests/fixtures/chat_release.json`, adding a writer `.npz` to compare it
+too. Without a writer it scores 100 of 100, and the test suite keeps it there. The chats are short and tidy, so
+this checks the rules, not how well it handles real documents.
 
 Sums, unit conversions and short number stories ("Tom has 5 apples and buys 3 more...") are worked out exactly by
 code, not guessed. A story it can't follow for certain is declined. If you taught it an answer to exactly the same

@@ -83,6 +83,21 @@ def _article(word: str) -> str:
     return "an" if word[:1] in "aeiou" else "a"
 
 
+_NUMBER_IN_TEXT = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def number_template(sentence: str):
+    """('alderwick beacon is # metres tall', ('34',)) - or (None, ()) for a sentence without numbers, or one
+    too short to be sure two such sentences say the same thing."""
+    numbers = tuple(n.replace(",", "") for n in _NUMBER_IN_TEXT.findall(sentence))
+    if not numbers:
+        return None, ()
+    template = " ".join(_NUMBER_IN_TEXT.sub("#", sentence.lower()).rstrip(" .!").split())
+    if len(re.findall(r"[a-z]+", template)) < 3:
+        return None, ()
+    return template, numbers
+
+
 class StudyMixin:
     """Study behaviour for LearningModel (which supplies knowledge, facts, ...)."""
 
@@ -498,11 +513,15 @@ class StudyMixin:
         if fact["neg"] or fact["source"] != "you said":
             return
         single = fact["rel"] in _SINGLE_RELS or rsn.head(fact["subj"]) in _SINGLE_TOPICS
-        if not single:
-            return
+        template, numbers = number_template(fact["text"])
+
+        def renumbered(g):  # "Rex is 6 years old" replaces "Rex is 5 years old"
+            other, values = number_template(g["text"])
+            return template is not None and other == template and values != numbers
+
         old = [g for g in self.facts if g is not fact and g["source"] == "you said" and not g["neg"]
                and g["rel"] == fact["rel"] and bare(g["subj"]) == bare(fact["subj"])
-               and bare(g["obj"]) != bare(fact["obj"])]
+               and bare(g["obj"]) != bare(fact["obj"]) and (single or renumbered(g))]
         entries = [self._known[g["text"]] for g in old if g["text"] in self._known]
         self._updated.extend(old)
         self._remove(entries, shelve=False)
