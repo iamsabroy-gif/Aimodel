@@ -17,13 +17,15 @@ NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "
                 "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
                 "eighteen", "nineteen", "twenty"]
 
+_ASIDE = r"(?:,\s+(?:a |an |the |about |almost |nearly |only |just |which |more |less |roughly )[^.;]*|\s+and\s+(?:is|are|was|were|has|have)\s[^.;]*)?"
 _MEASURE = re.compile(
     r"^(?:the |a |an )?(?P<subj>[A-Z0-9][\w'.-]*(?: [\w'.-]+){0,3}?)\s+"
     r"(?:is|are|has|have|runs at|travels at|flows at|weighs|measures|costs|grows to|reaches|lives for|lasts|stands)\s+"
-    r"(?:about |around |roughly )?(?P<num>\d[\d,]*(?:\.\d+)?|no|" + "|".join(NUMBER_WORDS) + r")\s+(?P<rest>[a-z][a-z ]*?)\s*\.?$", re.I)
+    r"(?:about |around |roughly )?(?P<num>\d[\d,]*(?:\.\d+)?|no|" + "|".join(NUMBER_WORDS) + r")\s+(?P<rest>[a-z][a-z ]*?)\s*"
+    + _ASIDE + r"\.?$", re.I)
 _OF = re.compile(  # "Jupiter has a diameter of 139820 kilometers."
     r"^(?:the |a |an )?(?P<subj>[A-Z0-9][\w'.-]*(?: [\w'.-]+){0,3}?)\s+(?:has|have|is|are)\s+(?:a |an |the )?"
-    r"(?P<attr>[a-z]+)\s+of\s+(?:about |around |roughly )?(?P<num>\d[\d,]*(?:\.\d+)?)\s+(?P<unit>[a-z]+)\s*\.?$", re.I)
+    r"(?P<attr>[a-z]+)\s+of\s+(?:about |around |roughly )?(?P<num>\d[\d,]*(?:\.\d+)?)\s+(?P<unit>[a-z]+)\s*" + _ASIDE + r"\.?$", re.I)
 _LIST = re.compile(
     r"^(?:the |a |an )?(?P<subj>[A-Z][\w'.-]*(?: [\w'.-]+){0,3}?)\s+"
     r"(?P<verb>teaches|speaks|plays|owns|contains|includes|sells|offers|grows|studies|eats|has|have|likes)\s+"

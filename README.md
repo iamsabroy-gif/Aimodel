@@ -191,6 +191,33 @@ When you type something, it:
    and tries again (if web lookups are on).
 5. **Asks you:** if it still doesn't know, you teach it.
 
+### Everyday requests
+
+Besides questions, it handles four everyday kinds of request, using only what it has read. Every sentence of
+the reply is one it read (sometimes with "she" spelled out as the name), so nothing is made up, and it says it
+doesn't know when it has nothing to go on. Tap **Why?** to see which sentences it used.
+
+| Ask | What it does |
+|---|---|
+| "Who was Marie Curie?" then "Where was she born?", "What about Venus?" | **Follow-ups:** "she/he" means the person just talked about, "it/its" the thing; "What about X?" asks the last question again about X. The **Why?** list says what it took them to mean. |
+| "Compare Mars and Venus", "What is the difference between A and B?", "A vs B" | **Compares:** what each one is, then the sentences about the same thing side by side (size, length of a day...). "Which is bigger, A or B?" works out the answer from the numbers. |
+| "Summarise the article about honeybees", "...the Mars article in two sentences", "Summarise this" | **Summarises** one of your documents: its opening sentence and the ones that share the most with the rest, in their order (three unless you say). |
+| "Explain how bees make honey", "Explain the waggle dance to a child", "Tell me about Olympus Mons" | **Explains:** a how/why question, or what it read about the topic, leading with what it is and does rather than its history. "To a child" or "simply" picks fewer, shorter sentences. |
+
+With web lookups on, a comparison or explanation of something it hasn't read looks each thing up on Wikipedia
+first; a summary is always of your own documents. It still can't write poems or stories, or translate.
+
+Two test sets check these, written as one conversation each: `sample_data/everyday` (built against) and
+`sample_data/everyday2` (a holdout written before the skills, never used to tune them):
+
+| | before | now |
+|---|---|---|
+| everyday (built against) | 12 of 23 right, 1 wrong | 23 of 23, 0 wrong |
+| everyday2 (holdout) | 13 of 22 right, 3 wrong | 18 of 22, 2 wrong |
+
+Both declined all 5 requests they should (a poem, a translation, things never read). The existing sets scored
+the same or better.
+
 Sums, unit conversions and short number stories ("Tom has 5 apples and buys 3 more...") are worked out exactly by
 code, not guessed. A story it can't follow for certain is declined. If you taught it an answer to exactly the same
 question (`/teach what is 9/11? => ...`), your answer wins over the calculator.
@@ -586,10 +613,12 @@ a point or two better than shown. SmolLM2's declines were real failures: it inve
 and a visitor count.
 
 **On answering from your own documents, it is ahead of these small chat models: more right, far fewer made up,
-and hundreds of times faster.** Outside that it is far behind. Given ten everyday requests, Opachi did 2 (a lookup
-and a percentage) and declined 7: it can't summarise, write a poem, translate, explain or compare, and it knows
-nothing it hasn't read. SmolLM2 attempted all ten, fluently but often wrongly ("the capital of Japan is Kyoto",
-"15% of 80 is 15", Jupiter and Kilimanjaro "are both volcanoes in Africa").
+and hundreds of times faster.** Outside that it is behind. Given ten everyday requests, Opachi first did 2 (a
+lookup and a percentage). With the everyday requests above it does 4 offline (adding the summary and the
+comparison) and 6 with web lookups on (adding "the capital of Japan is Tokyo" and "Jupiter is about eleven times
+wider than the Earth"). It still can't write a poem or translate, and "Where was he born?" got "German-born" because
+the article never names the town. SmolLM2 attempted all ten, fluently but often wrongly ("the capital of Japan is
+Kyoto", "15% of 80 is 15", Jupiter and Kilimanjaro "are both volcanoes in Africa").
 
 ## Limits (honestly)
 

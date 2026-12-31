@@ -54,12 +54,13 @@ from . import verify
 from .relations import Relations
 from .smalltalk import SmallTalkMixin
 from .study import GENERIC as _GENERIC, WEAK_WORDS, StudyMixin, bare as _bare
-from .text import STOPWORDS, TfidfIndex, keywords, looks_like_question, split_sentences, tokenize
+from .text import STOPWORDS, TfidfIndex, keywords, looks_like_question, past_forms, split_sentences, tokenize
 from .documents import extract
 from .understand import (check_claim, common_question, family, in_common, members, members_question,
                          understand)
 from .vectors import PretrainedVectors
 from .writer import WriterMixin
+from .everyday import EverydayMixin
 
 _WORD_RE = re.compile(r"\S+")
 
@@ -88,13 +89,14 @@ _STEPS = ("First, ", "Then, ", "After that, ", "Finally, ")
 _QUANTITY = re.compile(r"^\W*(when|what year|in what year)\b|^\W*how\s+(many|much|old|long|tall|big|far|deep|wide|fast|heavy|high|large|often|hot|cold)\b"
                        r"|\b(percentage|percent)\b", re.I)
 _NUMBER = re.compile(r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|hundred|thousand|"
-                     r"million|billion|half|double|dozen)\b", re.I)
+                     r"million|billion|half|double|dozen)\b|\b(?:has|have|had)\s+no\s+\w+", re.I)  # "has no moons": none
 _UNITS = (r"(?:m|km|cm|mm|ft|mi|kg|g|lb|t|tonnes?|tons?|metres?|meters?|kilomet(?:re|er)s?|miles?|feet|foot|"
           r"inch(?:es)?|kilograms?|pounds?|years?|mya|days?|hours?|minutes?|degrees?|%|percent)")
 _MEASURED = re.compile(r"\d[\d,.]*\s*" + _UNITS + r"(?![a-z])|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|"
                        r"hundred|thousand|million|billion)\b[- ]" + _UNITS + r"\b", re.I)
 _AGE_UNITS = re.compile(r"(\d[\d,.]*|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|hundred|thousand|"
-                        r"million|billion)\b)[- ]*(years?|centuries|century|decades?|mya|months|days)\b", re.I)
+                        r"million|billion)\b)[- ]*(?:Earth\s+)?(years?|centuries|century|decades?|mya|months?|weeks?|days?|hours?|"
+                        r"minutes?|seconds?)\b", re.I)
 # "How old is X?" wants an age ("4.5 billion years ago", "aged 30"), not any amount of years ("an orbital period of 29 years")
 _OLD_AGE = re.compile(r"\b(years?|centuries|decades|mya|billion|million)\b[^.;]{0,15}\b(old|ago)\b|\bage[d]?\b|"
                       r"\b(formed|founded|built|born|established|created|began|started|dates? (back )?(to|from)|dated)\b"
@@ -120,6 +122,13 @@ def _speaks_as_i(sentence: str) -> bool:
 
 
 _LIFE_WORDS = {"born", "birth", "die", "died", "death", "dead", "bear"}
+# "How long do they live?", "How long is a day on Mars?" ask for a time, not a length
+_LONG_TIME = re.compile(r"\b(live|lives|last|lasts|survive|lifespan|take|takes|day|days|year|years|week|weeks|month|"
+                        r"months|night|season|orbit|trip|journey|flight|voyage|life|lifetime|reign|war|wait|ride)\b", re.I)
+_OPENING_PHRASE = re.compile(r"^(?:In|On|During|After|Before|By|At|Around|From|Until|Later|Then|Soon|Aged|As a)\b"
+                             r"[\w\s'-]{0,30}?\s(?:he|she)\s+[a-z]+ed\b")
+_LIFESPAN = re.compile(r"\(\s*(?:born\s+)?(?:\d{1,2}\s+\w+\s+)?\d{3,4}\s*[–-]")
+_DID = re.compile(r"\b(?:did|does|do)\b", re.I)
 _PERSON = re.compile(r"\(\s*(?:born\s+)?(?:\d{1,2}\s+\w+\s+)?\d{3,4}\s*[–-]|\bborn\b")
 _FIRST_PERSON = re.compile(r"\b(I|me|my|mine|we|our|you|your)\b")
 _EXPLETIVE = re.compile(r"\b(makes?|made|find|finds|found|think|thinks)\s+it\b|\bit\s+(is|was|seems|appears|has been)\s+\w+\s+(to|that)\b"
@@ -133,7 +142,7 @@ _SEVERAL = re.compile(r"\b(and|also|both|as well)\b|,", re.I)
 def _has_dimension(text: str, stems: set[str]) -> bool:
     """"How deep...?" wants a sentence that talks about depth, not any sentence with a length in it."""
     m = _DIMENSION.match(text)
-    if m and m.group(1).lower() == "long" and re.search(r"\b(live|lives|last|lasts|survive|lifespan|take|takes)\b", text, re.I):
+    if m and m.group(1).lower() == "long" and _LONG_TIME.search(text):
         return True  # "How long do they live?" asks for a time, not a length
     return not m or bool({stem(w) for w in family(m.group(1))} & stems)
 
@@ -148,7 +157,7 @@ def _amount_pattern(text: str):
         return _NUMBER
     if word == "old":
         return _OLD_AGE
-    if word == "long" and re.search(r"\b(live|lives|last|lasts|survive|lifespan|take|takes)\b", text, re.I):
+    if word == "long" and _LONG_TIME.search(text):
         return _AGE_UNITS
     if word == "heavy":
         return _WEIGHT_UNITS
@@ -177,7 +186,7 @@ FIT_SCORE = 0.0
 RANK_SCALE = 4.0  # a learned score's units are about this many times the hand-made score's
 
 
-class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
+class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
     # When the network knows this many words, it is rebuilt with bigger vectors.
     GROWTH = ((8000, 96), (30000, 160))
 
@@ -292,6 +301,11 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
             self._note_interest(text)
         self.last_query, self.last_reply, self.last_source = text, None, None
         self.last_match, self.last_trace = None, []
+        # "Where was she born?" after "Who was Marie Curie?": spell out who "she" is
+        context_note = None
+        if looks_like_question(text):
+            text, context_note = self.follow_up(text)
+        request = self.everyday_kind(text)  # "Summarise ...", "Compare A and B", "Explain X"
 
         ranked = self.rank(text)
         best = ranked[0][0] if ranked else 0.0
@@ -332,7 +346,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
             self._last_talk = talk["templates"]
             self.last_trace = [{"kind": "smalltalk", "source": "my greetings",
                                 "text": "Recognised a greeting: " + ", ".join(talk["intents"])}]
-        elif not looks_like_question(text):
+        elif not looks_like_question(text) and not request:
             self._updated = []
             noted = (self._learn_name(text) or self.note(text)) if learn else []
             if noted:
@@ -346,22 +360,33 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
                 self.last_trace = [{"kind": "fact", "text": rsn.state(f), "source": "you said"}
                                    for f in noted]
         else:
-            answer = self.explain(text)
+            attempt = (lambda: self.everyday(text)) if request else (lambda: self.explain(text))
+            answer = attempt()
             if answer is None and learn and self.recall(text):  # look in the books on the shelf
-                answer = self.explain(text)
-            if answer is None and learn and use_web:
-                if self.define_unknown(text):  # words I've never seen: ask the dictionary
-                    answer = self.explain(text)
+                answer = attempt()
+            if answer is None and learn and use_web and request != "summary":  # a summary is of your own text
+                if not request and self.define_unknown(text):  # words I've never seen: ask the dictionary
+                    answer = attempt()
                 if answer is None:
                     if notify:
                         notify("Searching the web...")
-                    if self.search_web(text):
-                        answer = self.explain(text)
+                    found = 0
+                    for query in self.everyday_topics(text) if request else [text]:
+                        try:
+                            found += self.search_web(query)
+                        except (OSError, ValueError) as e:  # offline, refused or cut off: answer without the web
+                            if notify:
+                                notify(f"I couldn't reach the web ({e}).")
+                    if found:
+                        answer = attempt()
                         if answer is None and self.recall(text):
-                            answer = self.explain(text)
+                            answer = attempt()
             if answer is not None:
                 reply, best, trace = answer
-                self.last_reply, self.last_trace = self._write(text, reply, trace, learn)
+                if any(step.get("quoted") for step in trace):  # sentences quoted as they were read: no rewording
+                    self.last_reply, self.last_trace = reply, trace
+                else:
+                    self.last_reply, self.last_trace = self._write(text, reply, trace, learn)
                 self.last_source = "knowledge"
                 if learn:
                     self._mark_used(self.last_trace)
@@ -369,6 +394,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
             elif learn:
                 self._add_gap(text, "unanswered")
 
+        if context_note:
+            self.last_trace = [{"kind": "context", "text": context_note, "source": "our conversation"}] + self.last_trace
+        if looks_like_question(text) or request:
+            self.remember_context(text, self.last_reply)
         if learn:
             self.neural.train([tokenize(text)], epochs=1)
         return self.last_reply, best
@@ -497,7 +526,8 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
             words = {w.lower() for w in re.findall(r"[A-Za-z']+", sentence)}
             if (words & {"he", "she", "him", "his"} and not words & {"it", "they", "them"}
                     and named.split()[0].lower() not in words
-                    and re.search(r",\s+(he|she)\b", sentence, re.I)):  # "Upon his invitation, he spent..."
+                    and (re.search(r",\s+(he|she)\b", sentence, re.I)  # "Upon his invitation, he spent..."
+                         or _OPENING_PHRASE.match(sentence))):  # "In 1895 she married ..."
                 return re.sub(r"\b(he|she|him)\b", named, sentence, count=1, flags=re.I)
         if subject and len(subject.split()) <= 4 and not _EXPLETIVE.search(sentence):
             name = " ".join(subject.split())
@@ -651,7 +681,11 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
 
     def _wanted(self, text: str) -> dict[str, set[str]]:
         words = keywords(text) or tokenize(text)
-        return {stem(w): self._expand(w) for w in words}
+        wanted = {stem(w): self._expand(w) for w in words}
+        if _DID.search(text):  # "When did she die?" is answered by "... died ...", "What did he win?" by "won"
+            for w in words:
+                wanted[stem(w)] = wanted[stem(w)] | {stem(f) for f in past_forms(w)}
+        return wanted
 
     def _key_word(self, wanted: dict[str, set[str]]) -> str:
         """The most specific word of a question (rarest in what I've read).
@@ -690,6 +724,9 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
         topic = "|".join(map(re.escape, wanted))
         definition = re.compile(r"\b(%s)\w*\s+(is|are|was|were|refers|means|consists)\b" % topic, re.I)
         about = re.compile(r"^(the |a |an )?(\w+ )?(%s)\w*\b" % topic, re.I)  # topic is the subject
+        full = [n for n in self._named(text) if len(n.split()) > 1]
+        if full:  # "Marie Curie died ..." is about Marie Curie; "Pierre Curie died ..." is not
+            about = re.compile(r"^(the |a |an )?%s\b" % re.escape(re.sub(r"^(?i:the|a|an)\s+", "", full[0])), re.I)
 
         quantity = bool(_QUANTITY.search(text))
         amount = _amount_pattern(text)
@@ -706,8 +743,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
                 continue
             k = self.knowledge[i]
             context = {w for w, alts in wanted.items() if alts & self._topic_of(k["source"])}
-            if (_WHEN.match(text) or re.search(r"\b(born|birth)\b", text, re.I)) and _PERSON.search(k["text"]):
-                # "Name (15 April 1452 - 2 May 1519) was..." says when they were born and died
+            asks_birth = re.search(r"\b(born|birth)\b", text, re.I)
+            if (asks_birth and _PERSON.search(k["text"])) or (_WHEN.match(text) and _LIFESPAN.search(k["text"])):
+                # "Name (15 April 1452 - 2 May 1519) was..." says when they were born and died; "born" alone
+                # says nothing about when they died
                 covered |= {w for w, alts in wanted.items() if alts & _LIFE_WORDS}
             if content and not (covered | context) & content:
                 continue  # it must be about something the question asks about, not just a filler word
@@ -966,7 +1005,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin):
                 if f["text"] in used:
                     continue
                 same = rsn.head(f["subj"]) == subject and not self._trimmed(f)
-                parts.append(rsn.state(f, subject=rsn.pronoun(first), also=True) if same
+                parts.append(rsn.state(f, subject=self._pronoun_for(first), also=True) if same
                              else _CONNECTORS[len(parts) % 3] + self._lower(self._say(f)))
                 steps.append({"kind": "fact", "text": rsn.state(f), "source": f["source"],
                               "sentence": f["text"]})

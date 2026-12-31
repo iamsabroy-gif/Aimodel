@@ -323,6 +323,8 @@ def pronoun(fact: dict) -> str:
     if is_personal(fact):
         return flip_person(fact["subj"])
     word = subj[-1] if subj else ""
+    if fact["subj"].strip()[:1].isupper() and not fact["subj"].strip().lower().startswith(("the ", "a ", "an ")):
+        return "it"  # 'Mars', 'Venus': a name, not a plural
     return "they" if stem(word) != word and len(subj) == 1 else "it"
 
 

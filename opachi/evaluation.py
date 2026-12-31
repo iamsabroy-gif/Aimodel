@@ -125,20 +125,64 @@ def benchmark_model() -> LearningModel:
     return m
 
 
+def _plain(text: str) -> str:
+    return " ".join(tokenize(text))
+
+
+def _sentences(reply: str) -> list[str]:
+    """The reply's sentences, leaving out the "(from ...)" source notes."""
+    body = re.sub(r"\s*\((?:from|source|sources)\b[^)]*\)", "", reply)
+    return [s for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])", body.strip()) if len(tokenize(s)) >= 2]
+
+
+_PRONOUNS = ("she", "he", "it", "they", "her", "his", "its", "their")
+
+
+def _quoted(words: list[str], source: str) -> bool:
+    """The sentence is in the source, word for word, or with one pronoun spelled out as a name of 1-3 words."""
+    if " ".join(words) in source:
+        return True
+    for i in range(len(words)):
+        for n in (1, 2, 3):
+            rest = words[i + n:]
+            for p in _PRONOUNS:
+                if len(words) - n >= 3 and " ".join(words[:i] + [p] + rest) in source:
+                    return True
+    return False
+
+
 def judge(reply: str | None, skill: str, gold, options: dict) -> bool:
     """Right if it declined (for abstain items), or it has the right yes/no, or it contains every
-    wanted word (in order if asked) and none of the forbidden ones."""
+    wanted word (in order if asked) and none of the forbidden ones.
+
+    More checks, for the everyday skills: "winner": [right, other] - the right one is named first;
+    "sentences" / "min_sentences" - how many sentences; "from_text" - every sentence is quoted from that text.
+    """
     if skill == "abstain":
         return reply is None
     if reply is None:
         return False
+    sentences = _sentences(reply)
+    if "sentences" in options and len(sentences) != options["sentences"]:
+        return False
+    if len(sentences) < options.get("min_sentences", 0):
+        return False
+    if "from_text" in options:  # quoted, though "she" may have become "Marie Curie"
+        source = _plain(options["from_text"])
+        if not all(_quoted(_plain(s).split(), source) for s in sentences):
+            return False
+    if "winner" in options:
+        heard = [stem(t) for t in tokenize(reply)]
+        right, other = (stem(w) for w in options["winner"])
+        if right not in heard or (other in heard and heard.index(other) < heard.index(right)):
+            return False
     if "verdict" in options:
         say = verdict(reply)
         return say in ("yes", "probably yes") if options["verdict"] == "yes" else say == "no"
     heard = [stem(t) for t in tokenize(reply)]
     if any(stem(w) in heard for w in options.get("no", [])):
         return False
-    wanted = [stem(w) for w in gold]
+    wanted = [stem(t) for w in gold for t in (tokenize(w) or [w])]  # "1.88" is heard as "1", "88"
     if not all(w in heard for w in wanted):
         return False
     if options.get("ordered"):

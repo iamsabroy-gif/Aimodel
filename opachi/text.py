@@ -35,6 +35,31 @@ def keywords(text: str) -> list[str]:
     return [t for t in tokenize(text) if t not in STOPWORDS]
 
 
+_PAST = {"win": "won", "find": "found", "make": "made", "build": "built", "teach": "taught", "write": "wrote",
+         "become": "became", "begin": "began", "give": "gave", "take": "took", "lead": "led", "leave": "left",
+         "go": "went", "come": "came", "see": "saw", "get": "got", "grow": "grew", "know": "knew", "think": "thought",
+         "bring": "brought", "buy": "bought", "fight": "fought", "hold": "held", "keep": "kept", "lose": "lost",
+         "meet": "met", "run": "ran", "say": "said", "sell": "sold", "send": "sent", "sing": "sang",
+         "speak": "spoke", "spend": "spent", "stand": "stood", "tell": "told", "throw": "threw", "draw": "drew",
+         "fly": "flew", "eat": "ate", "drink": "drank", "fall": "fell", "feel": "felt", "rise": "rose", "ride": "rode",
+         "choose": "chose", "drive": "drove", "break": "broke", "sleep": "slept", "shake": "shook", "sink": "sank",
+         "hide": "hid", "bear": "bore", "swim": "swam", "dig": "dug", "flee": "fled",
+         "seek": "sought", "strike": "struck", "wear": "wore", "freeze": "froze", "steal": "stole"}
+
+
+def past_forms(verb: str) -> set[str]:
+    """Ways a base verb is written in the past: die -> died, marry -> married, stop -> stopped, win -> won."""
+    v = verb.lower()
+    out = {v + "d"} if v.endswith("e") else {v + "ed"}
+    if v.endswith("y") and len(v) > 2 and v[-2] not in "aeiou":
+        out.add(v[:-1] + "ied")
+    if len(v) >= 3 and v[-1] not in "aeiouwxy" and v[-2] in "aeiou" and v[-3] not in "aeiou":
+        out.add(v + v[-1] + "ed")  # stop -> stopped
+    if v in _PAST:
+        out.add(_PAST[v])
+    return out
+
+
 def looks_like_question(text: str) -> bool:
     text = text.strip().lower()
     return (text.endswith("?") or text.startswith(_QUESTION_WORDS)

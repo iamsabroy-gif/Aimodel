@@ -31,6 +31,9 @@ def run(folder: str = DEFAULT, vectors: str | None = None) -> dict:
         items = json.load(f)
     rows, by_skill = [], {}
     for skill, question, gold, options in items:
+        if "from" in options:  # a summary must quote this article
+            with open(os.path.join(folder, options["from"]), encoding="utf-8") as f:
+                options = {**options, "from_text": f.read()}
         reply, _ = model.respond(question, learn=False)
         ok = judge(reply, "x" if skill == "yesno" else skill, gold, options)
         rows.append({"skill": skill, "question": question, "reply": reply, "ok": ok})

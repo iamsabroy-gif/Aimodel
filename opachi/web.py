@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 
-USER_AGENT = "Aimodel/0.2 (personal learning assistant; +https://github.com/iamsabroy-gif/Aimodel)"
+USER_AGENT = "Opachi/0.3 (personal learning assistant; +https://github.com/iamsabroy-gif/Aimodel)"
 WIKI_API = "https://en.wikipedia.org/w/api.php"
 MAX_BYTES = 3_000_000
 
@@ -109,7 +109,12 @@ def wikipedia(query: str, limit: int = 2, get=http_get,
     for title in titles:  # full-article extracts are limited to one title per request
         params = {"action": "query", "prop": "extracts", "explaintext": 1,
                   "redirects": 1, "titles": title, "format": "json"}
-        data = json.loads(get(WIKI_API + "?" + urllib.parse.urlencode(params)))
+        try:
+            data = json.loads(get(WIKI_API + "?" + urllib.parse.urlencode(params)))
+        except (OSError, ValueError):  # refused or cut off ("too many requests"): keep the articles I already have
+            if results:
+                break
+            raise
         for page in data.get("query", {}).get("pages", {}).values():
             text = page.get("extract") or ""
             tail = _WIKI_TAIL.search(text)
