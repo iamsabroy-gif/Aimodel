@@ -56,12 +56,14 @@ def tap(pattern, seconds=60, last=False):
 
 
 def choose(pattern):
-    """Tap a file in the system's file list, again if the list was not ready for the first tap. The tap goes
-    through the emulator's touchscreen: Android 11's list ignores `input tap`, which is not marked as a finger."""
+    """Tap a file in the system's file list, again if the list was not ready for the first tap."""
     for _ in range(5):
         x, y = wait(pattern)[3]
-        adb("emu", "event", "mouse", str(x), str(y), "0", "1")
-        adb("emu", "event", "mouse", str(x), str(y), "0", "0")
+        if SDK <= 30:  # its list ignores `input tap`, which is not marked as a finger there
+            adb("emu", "event", "mouse", str(x), str(y), "0", "1")
+            adb("emu", "event", "mouse", str(x), str(y), "0", "0")
+        else:
+            adb("shell", "input", "tap", str(x), str(y))
         time.sleep(2)
         if not any(re.search(pattern, s[0]) for s in screen()):
             return
@@ -92,6 +94,7 @@ def launch():
 
 BOX = r"EditText$"  # the message box: the only one on the Chat tab
 APK, OUT = sys.argv[1], sys.argv[2]
+SDK = int(adb("shell", "getprop", "ro.build.version.sdk"))
 adb("install", "-r", APK)
 notes = "/sdcard/Download/notes.txt"
 with open("notes.txt", "w") as f:
