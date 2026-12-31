@@ -18,6 +18,7 @@ Replies you taught with /teach always win over the built-in ones.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from . import reasoning as rsn
 
@@ -181,6 +182,12 @@ def render(template: str, name: str | None) -> str:
     return re.sub(r"(?:,\s*| )\{name\}", "", template).replace("{name}", "").strip()
 
 
+_CLOCK = re.compile(r"(?:(?:hey|hi|ok|so|please|um),?\s+)*(?:(?:can|could) you tell me |do you know |tell me )?"
+                    r"(?:(?P<time>what(?:'s| is) the time|what time is it|the time)|"
+                    r"(?P<date>what(?:'s| is) (?:the date|today'?s date|today)|what (?:day|date) is it|the date))"
+                    r"(?: (?:now|today|right now|please))?[\s?.!]*", re.I)
+
+
 class SmallTalkMixin:
     """Greetings for LearningModel."""
 
@@ -236,6 +243,17 @@ class SmallTalkMixin:
     def _pick(self, templates: list[str]) -> str:
         weights = [max(0.05, self.smalltalk_weights.get(t, 1.0)) for t in templates]
         return self._rng.choices(templates, weights=weights)[0]
+
+    @staticmethod
+    def clock_reply(text: str) -> str | None:
+        """'What time is it?' and 'What day is it?', read from this device's clock."""
+        m = _CLOCK.fullmatch(text.strip())
+        if not m:
+            return None
+        now = datetime.now()
+        if m["time"]:
+            return f"It's {now:%H:%M} by this device's clock."
+        return f"Today is {now:%A} {now.day} {now:%B %Y}, by this device's clock."
 
     def _small_talk(self, text: str) -> dict | None:
         """Peel greetings off the front of `text`.

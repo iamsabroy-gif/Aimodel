@@ -107,15 +107,30 @@ def _forms(name: str, tails: dict | None = None) -> list[str]:
     return [low] + ([parts[-1]] if short else [])
 
 
+_FORMS_CACHE: dict = {}
+
+
+def _all_forms(names) -> list[tuple[str, list[str]]]:
+    """Every name with the ways a question may spell it. Remembered while the set of names stays the same."""
+    key = frozenset(names)
+    if key not in _FORMS_CACHE:
+        tails = {}
+        for name in key:
+            tail = re.sub(r"^(?:the|a|an)\s+", "", name.lower()).split()[-1]
+            tails[tail] = tails.get(tail, 0) + 1
+        if len(_FORMS_CACHE) >= 8:
+            _FORMS_CACHE.clear()
+        _FORMS_CACHE[key] = [(name, _forms(name, tails)) for name in key]
+    return _FORMS_CACHE[key]
+
+
 def find_names(question: str, names) -> list[str]:
     """Which of `names` the question mentions, in the order they appear (longest match wins)."""
-    q, taken, found = question.lower(), [], []
-    spots, tails = [], {}
-    for name in set(names):
-        tail = re.sub(r"^(?:the|a|an)\s+", "", name.lower()).split()[-1]
-        tails[tail] = tails.get(tail, 0) + 1
-    for name in set(names):
-        for form in _forms(name, tails):
+    q, taken, found, spots = question.lower(), [], [], []
+    for name, forms in _all_forms(names):
+        for form in forms:
+            if form not in q:  # cheap test first: most names are not in the question at all
+                continue
             for m in re.finditer(r"(?<![\w-])" + re.escape(form) + r"(?![\w-])", q):
                 spots.append((m.start(), m.end(), name))
     for start, end, name in sorted(spots, key=lambda s: (-(s[1] - s[0]), s[0])):

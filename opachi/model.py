@@ -51,9 +51,9 @@ from .wordproblems import solve_story
 from .units import convert as convert_units
 from .quantities import Quantities
 from . import verify
-from .relations import Relations
+from .relations import Relations, stated_comparison
 from .smalltalk import SmallTalkMixin
-from .study import GENERIC as _GENERIC, WEAK_WORDS, StudyMixin, bare as _bare
+from .study import GENERIC as _GENERIC, WEAK_WORDS, StudyMixin, bare as _bare, number_template as _number_template
 from .text import STOPWORDS, TfidfIndex, keywords, looks_like_question, past_forms, split_sentences, tokenize
 from .documents import extract
 from .understand import (check_claim, common_question, family, in_common, members, members_question,
@@ -353,8 +353,12 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                 return self.last_reply, confidence
             talk = None  # more than a greeting that I can't answer: handle the whole message
         # Sums are calculated, never guessed - unless you taught me an answer to exactly this ("what is 9/11?").
-        calc = None if exact else (mathsolver.solve(text) or solve_story(text) or convert_units(text))
-        if calc is not None:
+        clock = None if exact else self.clock_reply(text)
+        calc = None if exact or clock else (mathsolver.solve(text) or solve_story(text) or convert_units(text))
+        if clock is not None:  # "What time is it?": read the clock; never stored as a memory
+            self.last_reply, self.last_source, best = clock, "clock", 1.0
+            self.last_trace = [{"kind": "calculation", "text": "Read this device's clock", "source": "my clock"}]
+        elif calc is not None:
             self.last_reply = calc["error"] if "error" in calc else (
                 f"The answer is {calc['answer']}.  (steps: {'; '.join(calc['steps'])})" if calc.get("story") else (
                 f"{calc['expression']} = {calc['answer']}"
@@ -388,6 +392,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                     self.last_reply += (" (Updated - before, I had: "
                                         + " ".join(rsn.state(f) for f in self._updated) + ")")
                 self.last_source, best = "noted", 1.0
+                self.remember_person(text)
                 self.last_trace = [{"kind": "fact", "text": rsn.state(f), "source": "you said"}
                                    for f in noted]
         else:
@@ -413,6 +418,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                         if answer is None and self.recall(text):
                             answer = attempt()
             if answer is not None:
+                answer = self._disagreement(answer) or answer
                 reply, best, trace = answer
                 if any(step.get("quoted") for step in trace):  # sentences quoted as they were read: no rewording
                     self.last_reply, self.last_trace = reply, trace
@@ -998,6 +1004,51 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                 return f"{verdict}. {chain}, so {subj} {words[0]} {obj}.", conf, steps
         return None
 
+    def _disagreement(self, answer):
+        """The same statement read twice with different numbers ('opened in 1912' / 'opened in 1937'):
+        say the sources disagree and show both, instead of picking one. What you say yourself is an update,
+        not a disagreement, so it is left out."""
+        reply, best, trace = answer
+        if best <= 0:
+            return None
+        index = self._number_templates()
+        shown, rivals = [], []
+        for step in trace:
+            if step.get("kind") not in ("fact", "evidence") or step.get("source") == "you said":
+                continue
+            sentence = step.get("sentence") or step["text"]
+            template, numbers = _number_template(sentence)
+            if template is None:
+                continue
+            for e in index.get(template, ()):
+                text = e.get("original", e["text"])
+                if _number_template(text)[1] != numbers and text not in rivals and text != sentence:
+                    rivals.append(text)
+                    if sentence not in shown:
+                        shown.append(sentence)
+        if not rivals:
+            return None
+        quoted = shown + [r for r in rivals if r not in shown]
+        steps = [{"kind": "evidence", "text": t, "source": next((e["source"] for e in self.knowledge
+                                                                   if t in (e["text"], e.get("original"))), "my notes"),
+                  "sentence": t, "quoted": True} for t in quoted]
+        return "My sources disagree: " + " ".join(quoted), 0.0, steps
+
+    def _number_templates(self) -> dict:
+        """Sentences grouped by their wording with the numbers taken out. Rebuilt when knowledge changes."""
+        key = (len(self.knowledge), id(self.knowledge[-1]) if self.knowledge else None)
+        if getattr(self, "_templates_key", None) != key:
+            index = {}
+            for e in self.knowledge:
+                if e.get("source") == "you said":
+                    continue
+                for text in {e["text"], e.get("original", e["text"])}:
+                    template = _number_template(text)[0]
+                    if template is not None:
+                        index.setdefault(template, []).append(e)
+            self._templates, self._templates_key = index, key
+        return self._templates
+
     def explain(self, text: str, _depth: int = 0):
         """Answer a question in the model's own words, with the reasoning steps.
 
@@ -1009,7 +1060,9 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             return self.explain(described, _depth=1)
         proportion = self.proportion_question(text)
         if proportion:
-            return self.proportion_answer(proportion)
+            found = self.proportion_answer(proportion)
+            if found is not None:
+                return found or None  # nothing found: the usual search below may still find it
         # An unproved comparison must not fall through to a closed-world "no".
         rate = Quantities.rate_question(text)
         if rate:
@@ -1020,7 +1073,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             reply, steps = worked
             return reply, 0.9, steps
         if links.is_comparison(text):
-            return None  # missing or conflicting paths do not imply a negative answer
+            # Missing or conflicting paths do not imply "no", but one sentence that says it settles it.
+            forward, reverse = links.order_paths(text)
+            stated = None if forward or reverse else stated_comparison(text, self.knowledge)
+            return (stated[0], 0.9, stated[1]) if stated else None
         text = self.understand_question(text)
         kind = rsn.question_kind(text)
         asked = members_question(text)

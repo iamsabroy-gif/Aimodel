@@ -35,6 +35,52 @@ def _key(s: str) -> str:
     return re.sub(r"^(?:the|a|an)\s+", "", s.strip().lower())
 
 
+_REVERSE = {**_OPPOSITE, **{b: a for a, b in _OPPOSITE.items()}}
+_STATED = re.compile(r"^" + _ART + r"(.+?)\s+(?:is|are|was|were)\s+(not\s+)?(?:much |far |a lot |a little |slightly |even |many times |about \w+ times )?"
+                     r"(older|taller|younger|shorter|faster|slower|heavier|lighter|bigger|smaller)\s+than\s+"
+                     r"(?:the |a |an |any |all )?(?:other )?(.+?)(?:\s+(?:because|since|when|and|but|which)\b.*)?\.?$", re.I)
+
+
+def _one(name: str) -> str:
+    """'the blue whale', 'Blue whales' -> 'blue whale': one spelling for comparing names."""
+    name = _key(name)
+    return name[:-1] if name.endswith("s") and not name.endswith("ss") and len(name) > 3 else name
+
+
+def stated_comparison(question: str, sentences):
+    """'Is Jupiter bigger than Earth?' answered by one sentence that says so, or says the reverse
+    ('Jupiter is much bigger than Earth.', 'Earth is smaller than Jupiter.'). (reply, steps) or None:
+    nothing is guessed, and a negated or contradicted comparison is left open."""
+    match = _ORDER_QUERY.fullmatch(question.strip().rstrip("?").strip())
+    if not match:
+        return None
+    left, adjective, right = match.groups()
+    left, adjective, right = _one(left), adjective.lower(), _one(right)
+    if left == right:
+        return None
+    yes, no = [], []
+    for e in sentences:
+        found = _STATED.match(e["text"].strip())
+        if not found:
+            continue
+        subj, negated, adj, obj = _one(found[1]), found[2], found[3].lower(), _one(found[4])
+        if negated:
+            if {subj, obj} == {left, right}:
+                return None  # 'A is not bigger than B' does not settle 'Is B bigger than A?'
+            continue
+        same = (subj, adj, obj) == (left, adjective, right) or (subj, adj, obj) == (right, _REVERSE.get(adjective), left)
+        flipped = (subj, adj, obj) == (right, adjective, left) or (subj, adj, obj) == (left, _REVERSE.get(adjective), right)
+        if same:
+            yes.append(e)
+        elif flipped:
+            no.append(e)
+    if bool(yes) == bool(no):
+        return None  # nothing said, or the sources disagree
+    e = (yes or no)[0]
+    return (("Yes. " if yes else "No. ") + e["text"],
+            [{"kind": "evidence", "text": e["text"], "source": e["source"], "sentence": e["text"], "quoted": True}])
+
+
 class Relations:
     def __init__(self, sentences):
         self.loc: dict[str, tuple[str, str, str]] = {}   # thing -> (place, sentence, source)
@@ -228,12 +274,20 @@ class Relations:
 
     def compare_chain(self, question: str):
         """Return a shortest proof of a strict comparison, or abstain if both directions hold."""
+        forward, reverse = self.order_paths(question)
+        if bool(forward) == bool(reverse):
+            return None
+        steps = forward or reverse
+        return ("Yes. " if forward else "No. ") + " ".join(s["text"] for s in steps), steps
+
+    def order_paths(self, question: str) -> tuple[list, list]:
+        """Shortest chains of comparisons that prove the question, and that prove its reverse ([] if none)."""
         match = _ORDER_QUERY.fullmatch(question.strip().rstrip("?").strip())
         if not match:
-            return None
+            return [], []
         left, adjective, right = map(_key, match.groups())
         if left == right:
-            return None
+            return [], []
         if adjective in _OPPOSITE:
             left, right = right, left
         base = _OPPOSITE.get(adjective, adjective)
@@ -261,11 +315,7 @@ class Relations:
                     queue.append(child)
             return []
 
-        forward, reverse = proof(left, right), proof(right, left)
-        if bool(forward) == bool(reverse):
-            return None
-        steps = forward or reverse
-        return ("Yes. " if forward else "No. ") + " ".join(s["text"] for s in steps), steps
+        return proof(left, right), proof(right, left)
 
     # -- who is the oldest / youngest of ...
     def _order_question(self, q: str):
