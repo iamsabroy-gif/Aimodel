@@ -27,6 +27,7 @@ import urllib.error
 from collections import Counter
 
 from . import reasoning as rsn
+from .claims import single_value, values_differ
 from . import web
 from .reasoning import stem
 from .text import keywords, tokenize
@@ -81,21 +82,6 @@ def bare(phrase: str) -> str:
 
 def _article(word: str) -> str:
     return "an" if word[:1] in "aeiou" else "a"
-
-
-_NUMBER_IN_TEXT = re.compile(r"\d[\d,]*(?:\.\d+)?")
-
-
-def number_template(sentence: str):
-    """('alderwick beacon is # metres tall', ('34',)) - or (None, ()) for a sentence without numbers, or one
-    too short to be sure two such sentences say the same thing."""
-    numbers = tuple(n.replace(",", "") for n in _NUMBER_IN_TEXT.findall(sentence))
-    if not numbers:
-        return None, ()
-    template = " ".join(_NUMBER_IN_TEXT.sub("#", sentence.lower()).rstrip(" .!").split())
-    if len(re.findall(r"[a-z]+", template)) < 3:
-        return None, ()
-    return template, numbers
 
 
 class StudyMixin:
@@ -513,11 +499,10 @@ class StudyMixin:
         if fact["neg"] or fact["source"] != "you said":
             return
         single = fact["rel"] in _SINGLE_RELS or rsn.head(fact["subj"]) in _SINGLE_TOPICS
-        template, numbers = number_template(fact["text"])
+        value = single_value(fact["text"])
 
-        def renumbered(g):  # "Rex is 6 years old" replaces "Rex is 5 years old"
-            other, values = number_template(g["text"])
-            return template is not None and other == template and values != numbers
+        def renumbered(g):  # "Rex is 6 years old" replaces "Rex is 5 years old"; 2021's score leaves 2019's alone
+            return values_differ(value, single_value(g["text"]))
 
         old = [g for g in self.facts if g is not fact and g["source"] == "you said" and not g["neg"]
                and g["rel"] == fact["rel"] and bare(g["subj"]) == bare(fact["subj"])

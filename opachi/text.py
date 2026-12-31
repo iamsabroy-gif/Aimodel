@@ -119,9 +119,13 @@ class TfidfIndex:
             df.update(set(doc))
         self.idf = {t: math.log((1 + self.size) / (1 + c)) + 1 for t, c in df.items()}
         self.postings: dict[str, list[tuple[int, float]]] = defaultdict(list)
-        for i, doc in enumerate(docs):
-            for t, w in self.vector(doc).items():
-                self.postings[t].append((i, w))
+        idf, log, sqrt, postings = self.idf, math.log, math.sqrt, self.postings
+        for i, doc in enumerate(docs):  # vector(doc), written out: this runs for every sentence
+            vec = [(t, (1 + log(c)) * idf[t]) for t, c in Counter(doc).items()]
+            norm = sqrt(sum(v * v for _, v in vec)) or 1.0
+            for t, v in vec:
+                if v:
+                    postings[t].append((i, v / norm))
 
     def vector(self, tokens: list[str]) -> dict[str, float]:
         tf = Counter(tokens)  # sublinear: saying a word 3 times isn't 3x as relevant
