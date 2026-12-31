@@ -40,7 +40,7 @@ def wait(pattern, seconds=60, last=False):
     seen = []
     while time.time() < end:
         seen = screen() or seen
-        hits = [s for s in seen if re.search(pattern, s[0]) or re.search(pattern, s[1])]
+        hits = [s for s in seen if any(re.search(pattern, part) for part in s[:3])]
         if hits:
             return hits[-1 if last else 0]
         time.sleep(1)
@@ -55,6 +55,17 @@ def tap(pattern, seconds=60, last=False):
     time.sleep(1)
 
 
+def choose(pattern):
+    """Tap a file in the system's file list, again if the list was not ready for the first tap."""
+    for _ in range(5):
+        tap(pattern)
+        time.sleep(2)
+        if not any(re.search(pattern, s[0]) for s in screen()):
+            return
+    picture("failed")
+    raise SystemExit(f"FAILED: could not choose {pattern}")
+
+
 def picture(name):
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, name + ".png"), "wb") as f:
@@ -62,7 +73,7 @@ def picture(name):
 
 
 def say(text, answer):
-    tap(r"^msg$|:id/msg$|^Message Opachi$")
+    tap(BOX)
     adb("shell", "input", "text", text.replace(" ", "%s").replace("?", r"\?"))
     adb("shell", "input", "keyevent", "66")
     wait(answer)
@@ -72,10 +83,11 @@ def say(text, answer):
 def launch():
     adb("shell", "am", "start", "-W", "-n", "app.opachi/.MainActivity")
     began = time.time()
-    wait(r"^Message Opachi$|^msg$", 90)
+    wait(BOX, 90)
     print(f"ok: opened in about {time.time() - began:.0f} s")
 
 
+BOX = r"EditText$"  # the message box: the only one on the Chat tab
 APK, OUT = sys.argv[1], sys.argv[2]
 adb("install", "-r", APK)
 notes = "/sdcard/Download/notes.txt"
@@ -91,8 +103,8 @@ picture("1-chat")
 
 tap("Train$")
 tap("Tap to choose files")
-tap(r"^notes\.txt$")
-wait(r"(?i)learn|read|sentence", 60)
+choose(r"^notes\.txt$")
+wait("Tap to choose files")
 time.sleep(3)
 picture("2-train")
 tap("Chat$")
@@ -113,9 +125,9 @@ say("My sister Priya lives in Pune", "Pune")
 tap("Brain$")
 tap("^Restore$")
 tap("^OK$")
-tap(r"^opachi-backup\.zip$")
+choose(r"^opachi-backup\.zip$")
 time.sleep(4)
-wait(r"^Message Opachi$|^msg$", 60)
+wait(BOX, 60)
 say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
 picture("4-restored")
 print("ok: closed, reopened and restored")
