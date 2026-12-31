@@ -274,6 +274,13 @@ question -> memory, facts, reasoning, study -> evidence -> [ transformer writes 
 - **It reads instead of reciting.** During training, names in the examples are
   randomly swapped for made-up words (consistently in question, evidence and
   answer). Memorising never pays, so it learns to copy facts *from the evidence*.
+- **It can only write allowed words** (`writer.WordGuard`). While it writes, any piece of text that would
+  make a word the check below rejects is skipped, and it takes its next choice instead. So it can't misspell a
+  name ("Stest" for "Sest"), a capital in mid-sentence must be a name from the question or evidence, and a word
+  can't follow itself. On the starter data (two short CPU runs), this raised the held-out answers that pass the
+  full check from 40% to 86% (gpt) and 64% to 94% (llama). With names it had never seen, they rose from 0% to 12%
+  and 2% to 32%. It still has to learn to *read* names, so training matters as much as before.
+  `write(..., limit_words=False)` turns it off.
 - **Every draft is checked before you see it** (`writer.check_draft`). It is rejected, and the
   template answer used instead, unless: every meaningful word is in the question or the evidence;
   nothing is repeated; every statement, read as a fact (subject, verb, object, yes/no), is backed by

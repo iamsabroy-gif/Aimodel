@@ -8,6 +8,8 @@ import unittest
 import numpy as np
 
 from aimodel import LearningModel
+from aimodel.reasoning import stem
+from aimodel.text import keywords, tokenize
 from aimodel.transformer import END, PAD, UNK, A, E, Q, BPETokenizer, CharTokenizer, TinyTransformer
 from aimodel.writer import (build_examples, check_draft, complete, grounded, repeats, supported,
                             verdict, writer_evidence)
@@ -156,6 +158,52 @@ class TestLlamaDesign(TestTinyTransformer):
         self.assertEqual(TinyTransformer(cfg, old.w, self.tok).arch, "gpt")
         with self.assertRaises(ValueError):
             TinyTransformer({**cfg, "arch": "mamba"}, old.w, self.tok)
+
+
+class TestWordGuard(unittest.TestCase):
+    EVIDENCE = ["Sest is a country in Asia.", "The McDonald farm grows berries."]
+
+    def setUp(self):
+        from aimodel.writer import WordGuard
+        self.guard = WordGuard("Where is Sest?", self.EVIDENCE)
+
+    def test_it_follows_the_draft_check(self):
+        g = self.guard
+        for before, piece in [("", "Sest"), ("Sest is a ", "country"), ("The farm grows ", "berry"),
+                              ("", "Yes"), ("It is in ", "Asia"), ("The ", "McDonald"), ("Sest's ", "farm")]:
+            self.assertTrue(g.ok(before, piece, ending=True), before + piece)
+        for before, piece in [("", "Stest"), ("Sest is a ", "nation"), ("It ", "grows apples")]:
+            self.assertFalse(g.ok(before, piece, ending=True), before + piece)
+
+    def test_unfinished_words_only_need_to_be_a_start(self):
+        self.assertTrue(self.guard.ok("", "Ses"))                   # "Ses" + "t" will be "Sest"
+        self.assertFalse(self.guard.ok("", "Ses", ending=True))     # but it may not stop at "Ses"
+        self.assertFalse(self.guard.ok("", "Stes"))                 # no allowed word starts like this
+        self.assertTrue(self.guard.ok("Ses", "t is"))
+
+    def test_it_cannot_dodge_a_name(self):
+        g = self.guard
+        self.assertFalse(g.ok("It lives in ", "Please", ending=True))  # a capital in mid-sentence is a name
+        self.assertFalse(g.ok("It lives in ", "Where", ending=True))   # even one the question started with
+        self.assertTrue(g.ok("It lives in ", "Asia", ending=True))
+        self.assertTrue(g.ok("Yes. ", "The", ending=True))              # a new sentence may start with anything
+        self.assertFalse(g.ok("It lives in ", "WaS", ending=True))      # capitals inside a word
+        self.assertFalse(g.ok("It should ", "should", ending=True))     # a word after itself
+
+    def test_whatever_it_writes_passes_the_word_check(self):
+        from aimodel.writer import GLUE
+        tok = CharTokenizer.build([NOTES, "Sest is a country in Asia. Where is Sest? Zebras graze."])
+        for seed in range(4):  # untrained, so it would write nonsense without the guard
+            net = TinyTransformer.random(tok, n_layer=1, n_head=2, d_model=32, block_size=160, seed=seed,
+                                         arch="llama" if seed % 2 else "gpt", n_kv_head=1 if seed % 2 else None)
+            for question, evidence in [("Where is Sest?", ["Sest is a country in Asia."]),
+                                       ("What do zebras eat?", ["Zebras graze on grass."])]:
+                draft = net.write(question, evidence, max_new=60)
+                allowed = {stem(t) for t in tokenize(" ".join(evidence + [question]))}
+                stray = [w for w in keywords(draft) if stem(w) not in allowed and w not in GLUE]
+                self.assertEqual(stray, [], draft)
+                free = net.write(question, evidence, max_new=60, limit_words=False)
+                self.assertIsInstance(free, str)
 
 
 class TestGrounding(unittest.TestCase):

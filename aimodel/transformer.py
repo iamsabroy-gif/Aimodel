@@ -339,34 +339,75 @@ class TinyTransformer:
         return self._logits(x)
 
     def generate(self, prompt: list[int], max_new: int = 300, temperature: float = 0.0,
-                 rng: np.random.Generator | None = None) -> list[int]:
-        """Write characters after `prompt` until <end> (greedy unless temperature > 0)."""
+                 rng: np.random.Generator | None = None, guard=None) -> list[int]:
+        """Write tokens after `prompt` until <end> (greedy unless temperature > 0).
+
+        With a `guard` (see writer.WordGuard) only tokens it allows are written: the most likely allowed one
+        (or, with a temperature, one drawn from the likely allowed ones). If nothing is allowed, writing stops.
+        """
         prompt = list(prompt)[: self.block - 1]
         max_new = min(max_new, self.block - len(prompt))
         cache: list = []
         logits = self.forward(prompt, cache)[-1]
         out: list[int] = []
+        text = ""
         for _ in range(max_new):
             logits = logits.copy()
             logits[[PAD, Q, E, A]] = -np.inf  # structure tokens are never written
-            if temperature > 0:
-                p = _softmax(logits / temperature)
-                token = int((rng or np.random.default_rng()).choice(len(p), p=p))
-            else:
-                token = int(np.argmax(logits))
-            if token == END:
+            token = self._choose(logits, temperature, rng, guard, text)
+            if token is None or token == END:
                 break
             out.append(token)
+            if guard is not None:
+                text += self._pieces()[token]
             pos = len(prompt) + len(out) - 1
             if pos >= self.block:
                 break
             logits = self._step(token, pos, cache)
         return out
 
-    def write(self, question: str, evidence: list[str], max_new: int = 300) -> str:
+    def _pieces(self) -> list[str]:
+        """The text of every token, for the guard (worked out once)."""
+        if getattr(self, "_piece_text", None) is None:
+            self._piece_text = [self.tokenizer.decode([i]) for i in range(len(self.tokenizer))]
+        return self._piece_text
+
+    def _choose(self, logits, temperature, rng, guard, text: str, look: int = 64) -> int | None:
+        if guard is None:
+            if temperature > 0:
+                p = _softmax(logits / temperature)
+                return int((rng or np.random.default_rng()).choice(len(p), p=p))
+            return int(np.argmax(logits))
+        pieces = self._pieces()
+
+        def fine(t: int) -> bool:
+            if not np.isfinite(logits[t]):
+                return False
+            return guard.ok(text, "", ending=True) if t == END else guard.ok(text, pieces[t])
+        order = np.argsort(-logits)
+        if temperature <= 0:
+            return next((int(t) for t in order if fine(int(t))), None)
+        good = [int(t) for t in order[:look] if fine(int(t))] or \
+            [next((int(t) for t in order[look:] if fine(int(t))), None)]
+        if good[0] is None:
+            return None
+        p = _softmax(logits[good] / temperature)
+        return good[int((rng or np.random.default_rng()).choice(len(good), p=p))]
+
+    def write(self, question: str, evidence: list[str], max_new: int = 300, limit_words: bool = True) -> str:
+        """An answer to `question` from `evidence`. With `limit_words` (the default) it only uses words the
+        draft check allows (see writer.WordGuard); it can still be wrong in other ways, so drafts are checked."""
         max_new = min(max_new, self.block // 2)
         ids = self.tokenizer.prompt(question, evidence, self.block - max_new)
-        return self.tokenizer.decode(self.generate(ids, max_new)).strip()
+        guard = None
+        if limit_words:
+            from .writer import WordGuard
+            guard = WordGuard(question, evidence)
+        text = self.tokenizer.decode(self.generate(ids, max_new, guard=guard))
+        cut = re.search(r"[A-Za-z0-9']+$", text)
+        if guard is not None and cut and not guard.ok(text[:cut.start()], cut.group(0), ending=True):
+            text = text[:cut.start()]  # it ran out of room in the middle of a word ("ver" of "very")
+        return text.strip()
 
     # --------------------------------------------------------- persistence
     def save(self, path: str) -> None:

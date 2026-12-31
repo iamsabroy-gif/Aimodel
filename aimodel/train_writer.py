@@ -308,7 +308,7 @@ class Batches:
 
 
 def evaluate(net: TinyTransformer, held_out: list[dict], limit: int = 50,
-             common: set[str] | None = None, rare: list[str] | None = None) -> dict:
+             common: set[str] | None = None, rare: list[str] | None = None, limit_words: bool = True) -> dict:
     """On questions it never trained on: how often its answers pass the full safety check
     (see `writer.check_draft`) and how often they say exactly what the reference says. Done twice: as written, and with
     every name replaced by one it has never seen, which is the honest test of reading."""
@@ -322,7 +322,7 @@ def evaluate(net: TinyTransformer, held_out: list[dict], limit: int = 50,
             q, ev, ans = ex["question"], ex["evidence"], ex["answer"]
             if rng is not None:
                 q, ev, ans = swap_names(q, ev, ans, rng, common or set(), rare or [], real=0.3)
-            draft = net.write(q, ev, max_new=200)
+            draft = net.write(q, ev, max_new=200, limit_words=limit_words)
             ok, _ = check_draft(draft, ev, q, reference=ans)
             passed += ok
             same += norm(draft) == norm(ans)

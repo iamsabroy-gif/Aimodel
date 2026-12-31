@@ -23,7 +23,7 @@ from collections import Counter
 
 from . import reasoning as rsn
 from .reasoning import stem
-from .text import keywords, split_sentences, tokenize
+from .text import STOPWORDS, keywords, split_sentences, tokenize
 
 # Words the writer may use to connect sentences without them being in the evidence.
 GLUE = {"also", "addition", "top", "first", "then", "after", "finally", "next", "reason", "because",
@@ -62,6 +62,75 @@ def grounded(answer: str, sources: list[str]) -> tuple[bool, list[str]]:
     if any(toks[i] == toks[i + 1] == toks[i + 2] for i in range(len(toks) - 2)):
         return False, ["(repeats itself)"]
     return not missing, missing
+
+
+_WORD = re.compile(r"[A-Za-z0-9']+")
+_OPEN_WORD = re.compile(r"[A-Za-z0-9']*$")
+
+
+def _forms(word: str) -> set[str]:
+    """A word as written, plus the plural and possessive forms the draft check treats as the same word."""
+    s = stem(word)
+    out = {word.lower(), s, s + "s", s + "es", s + "'s"}
+    if s.endswith("y"):
+        out.add(s[:-1] + "ies")
+    return out
+
+
+def _starts(words) -> set[str]:
+    return {w[:i] for w in words for i in range(1, len(w) + 1)}
+
+
+class WordGuard:
+    """Lets the writer type only words the draft check accepts (see `grounded`): common words, the
+    connecting words in GLUE, and words of the question or evidence (also as plurals and possessives).
+
+    The writer builds words out of pieces ("Ses" + "t"), so while a word is unfinished it only has to be the
+    start of an allowed word; once finished, it has to pass the same test as `grounded`. A misspelt name such as
+    "Stest" for "Sest" can then never be written: the model must take its next-best piece instead.
+
+    Three more rules stop it from dodging into an allowed word when it can't spell a name:
+    a capitalised word in mid-sentence is a name, so it must be one from the question or evidence ("lives in
+    Please" is blocked); capitals inside a word must be spelt as in the evidence ("WaS" is blocked); and a word
+    may not follow itself ("should should").
+    """
+
+    def __init__(self, question: str, evidence: list[str]) -> None:
+        found = [w for text in [question, *evidence] for w in _WORD.findall(text)]
+        self.stems = {stem(w) for w in found}
+        self.starts = _starts(set(STOPWORDS) | GLUE | {f for w in found for f in _forms(w)})
+        named = [w for w in found if w[0].isupper() and w.lower() not in STOPWORDS | GLUE]  # "Where" is no name
+        self.name_stems = {stem(w) for w in named}
+        self.name_starts = _starts({f for w in named for f in _forms(w)})
+        self.mixed = {w for w in found if any(c.isupper() for c in w[1:])}  # "McDonald", "DNA"
+        self.mixed_starts = _starts(self.mixed)
+
+    def allowed(self, word: str) -> bool:
+        word = word.lower()
+        return word in STOPWORDS or word in GLUE or stem(word) in self.stems
+
+    def ok(self, before: str, piece: str, ending: bool = False) -> bool:
+        """May `piece` follow the text written so far? With `ending`, the text stops after it."""
+        text = before + piece
+        start = len(before) - len(_OPEN_WORD.search(before).group(0))  # the unfinished word, if any
+        for m in _WORD.finditer(text, start):
+            word, low = m.group(0), m.group(0).lower()
+            unfinished = m.end() == len(text) and not ending
+            if not (low in self.starts if unfinished else self.allowed(word)):
+                return False
+            if any(c.isupper() for c in word[1:]):
+                if word not in (self.mixed_starts if unfinished else self.mixed):
+                    return False
+            elif word[0].isupper():
+                earlier = text[:m.start()].rstrip()
+                if earlier and earlier[-1] not in ".!?:\n\"(":  # in mid-sentence: a name
+                    if not (low in self.name_starts if unfinished else stem(low) in self.name_stems):
+                        return False
+            if not unfinished:
+                previous = _WORD.findall(text[:m.start()])
+                if previous and previous[-1].lower() == low:
+                    return False
+        return True
 
 
 _VERDICT = re.compile(r"^\W*(yes|no|probably yes)\b", re.I)
