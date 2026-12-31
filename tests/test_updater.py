@@ -316,6 +316,17 @@ class TestOnlyTestedVersionsAreInstalled(unittest.TestCase):
         updater.apply()
         self.assertEqual(asked[-1], git(self.repos.dev, "rev-parse", "HEAD"))
 
+    def test_only_the_tested_version_is_installed_even_if_a_newer_one_arrives(self):
+        tested = git(self.repos.dev, "rev-parse", "HEAD")
+
+        def checks(sha):  # something newer is pushed, and fetched, while GitHub is being asked
+            self.repos.write(self.repos.dev, "app.txt", "untested")
+            self.repos.push("not tested yet")
+            git(self.repos.app, "fetch", "-q", "origin")
+            return "passed"
+        Updater(self.repos.app, checks=checks, start_check=PASSED["start_check"]).apply()
+        self.assertEqual(git(self.repos.app, "rev-parse", "HEAD"), tested)
+
     def test_a_version_that_fails_to_start_is_undone_and_not_tried_again(self):
         before = git(self.repos.app, "rev-parse", "HEAD")
         updater = Updater(self.repos.app, checks=PASSED["checks"], start_check=lambda root: (False, "ImportError"))
@@ -348,6 +359,17 @@ class TestUndoOfADownload(unittest.TestCase):
         self.httpd.server_close()
         shutil.rmtree(self.root, ignore_errors=True)
 
+    def test_the_zip_of_the_tested_version_is_asked_for(self):
+        paths = []
+
+        class Recording(FakeGitHub):
+            def do_GET(self):
+                paths.append(self.path)
+                super().do_GET()
+        self.httpd.RequestHandlerClass = Recording
+        Updater(self.root, api_url=self.base + "/sha", zip_url=self.base + "/zip/{sha}", **PASSED).apply()
+        self.assertIn("/zip/" + FakeGitHub.sha, paths)
+
     def test_files_are_put_back_and_new_ones_removed(self):
         updater = Updater(self.root, api_url=self.base + "/sha", zip_url=self.base + "/zip",
                           checks=PASSED["checks"], start_check=lambda root: (False, "SyntaxError"))
@@ -375,6 +397,14 @@ class TestStartUpCheck(unittest.TestCase):
             ok, problem = start_up_check(broken)
             self.assertFalse(ok)
             self.assertIn("SyntaxError", problem)
+            shutil.copy(os.path.join(root, "opachi", "model.py"), os.path.join(broken, "opachi", "model.py"))
+            with open(os.path.join(root, "opachi", "server.py"), encoding="utf-8") as f:
+                code = f.read()
+            with open(os.path.join(broken, "opachi", "server.py"), "w", encoding="utf-8") as f:
+                f.write(code.replace("    args = ap.parse_args(argv)", "    raise RuntimeError('cannot start')", 1))
+            ok, problem = start_up_check(broken)  # it loads, but the server itself does not start
+            self.assertFalse(ok)
+            self.assertIn("cannot start", problem)
         finally:
             shutil.rmtree(broken, ignore_errors=True)
 

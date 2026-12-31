@@ -13,6 +13,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -29,7 +30,8 @@ def env(name: str, default: str) -> str:
 REPO = env("REPO", "iamsabroy-gif/Aimodel")
 BRANCH = env("BRANCH", "main")
 API_URL = env("API_URL", f"https://api.github.com/repos/{REPO}/commits/{BRANCH}")
-ZIP_URL = env("ZIP_URL", f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}")
+ZIP_URL = env("ZIP_URL", f"https://codeload.github.com/{REPO}/zip/{{sha}}")
+UA = {"User-Agent": "Opachi-updater"}
 CHECKS_URL = env("CHECKS_URL", f"https://api.github.com/repos/{REPO}/commits/{{sha}}/check-runs")
 MAX_ZIP = 120_000_000
 VERSION_FILE = ".aimodel_version"  # kept from before the rename: copies already have it
@@ -43,7 +45,7 @@ m = LearningModel(seed=0)
 m.add_document("Rex is a dog. Rex lives in Leeds.", "check.txt")
 assert "Leeds" in (m.respond("Where does Rex live?", learn=False)[0] or "")
 """
-UA = {"User-Agent": "Opachi-updater"}
+START_WAIT = 60.0  # seconds the new server gets to answer
 
 
 class UpdateError(Exception):
@@ -78,9 +80,51 @@ def start_up_check(root: str) -> tuple[bool, str]:
     except subprocess.TimeoutExpired:
         return False, "the new version took too long to start"
     if done.returncode != 0:
-        lines = (done.stderr or done.stdout).strip().splitlines()
-        return False, lines[-1] if lines else "the new version failed to start"
-    return True, ""
+        return False, _last_line(done.stderr or done.stdout)
+    return _server_answers(root, env_vars)
+
+
+def _last_line(text: str) -> str:
+    lines = text.strip().splitlines()
+    return lines[-1] if lines else "the new version failed to start"
+
+
+def _server_answers(root: str, env_vars: dict) -> tuple[bool, str]:
+    """Really start the new server, on a spare port with an empty brain of its own, and open the app once."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    scratch = tempfile.mkdtemp(prefix="opachi-check-")
+    log_path = os.path.join(scratch, "log.txt")
+    with open(os.path.join(scratch, "aimodel_settings.json"), "w", encoding="utf-8") as f:
+        json.dump({"auto_update": False}, f)  # the trial run must not start an update of its own
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # this device: never through a proxy
+    try:
+        with open(log_path, "w", encoding="utf-8") as log:
+            server = subprocess.Popen([sys.executable, "-m", "opachi.server", "--offline", "--port", str(port),
+                                       "--brain", os.path.join(scratch, "brain.json")],
+                                      cwd=root, env=env_vars, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            give_up = time.time() + START_WAIT
+            while time.time() < give_up:
+                if server.poll() is not None:
+                    with open(log_path, encoding="utf-8", errors="replace") as f:
+                        return False, _last_line(f.read())
+                try:
+                    for page in ("/", "/api/state"):
+                        with opener.open(f"http://127.0.0.1:{port}{page}", timeout=10) as r:
+                            r.read()
+                    return True, ""
+                except urllib.error.HTTPError as e:
+                    return False, f"the new server answered with error {e.code}"
+                except (urllib.error.URLError, TimeoutError, OSError):
+                    time.sleep(0.2)
+            return False, "the new server did not answer"
+        finally:
+            server.kill()
+            server.wait()
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def _git(root: str, *args: str, timeout: float = 40.0) -> str:
@@ -226,9 +270,8 @@ class Updater:
             raise UpdateError(st["why_not"] or "I can't update this copy.")
         target = self.last.get("full")
         if self.mode == "git":
-            _, upstream = self._branch()
             previous = _git(self.root, "rev-parse", "HEAD")
-            _git(self.root, "merge", "--ff-only", "--quiet", upstream)
+            _git(self.root, "merge", "--ff-only", "--quiet", target)  # exactly the version that was tested
             undo = lambda: _git(self.root, "reset", "--keep", "--quiet", previous)  # noqa: E731
         else:
             undo = self._apply_download()
@@ -257,7 +300,8 @@ class Updater:
     def _apply_download(self):
         """Copy the new files in; returns a function that undoes it."""
         try:
-            req = urllib.request.Request(self.zip_url, headers=UA)
+            # exactly the version that was tested, even if something newer was pushed a second ago
+            req = urllib.request.Request(self.zip_url.format(sha=self.last["full"]), headers=UA)
             with urllib.request.urlopen(req, timeout=60) as r:
                 data = r.read(MAX_ZIP + 1)
         except (urllib.error.URLError, TimeoutError, OSError) as e:

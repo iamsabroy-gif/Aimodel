@@ -53,7 +53,8 @@ from .quantities import Quantities
 from . import verify
 from .relations import Relations, stated_comparison
 from .smalltalk import SmallTalkMixin
-from .study import GENERIC as _GENERIC, WEAK_WORDS, StudyMixin, bare as _bare, number_template as _number_template
+from .claims import beside, describes, says_so, single_value, unreal, values_differ
+from .study import GENERIC as _GENERIC, WEAK_WORDS, StudyMixin, bare as _bare
 from .text import STOPWORDS, TfidfIndex, keywords, looks_like_question, past_forms, split_sentences, tokenize
 from .documents import extract
 from .understand import (check_claim, common_question, family, in_common, members, members_question,
@@ -1015,49 +1016,40 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         return None
 
     def _disagreement(self, answer):
-        """The same statement read twice with different numbers ('opened in 1912' / 'opened in 1937'):
-        say the sources disagree and show both, instead of picking one. What you say yourself is an update,
-        not a disagreement, so it is left out."""
+        """Two sources give different values for something that has only one ('is 34 metres tall' / 'is about 67
+        metres tall', 'opened in 1912' / 'in 1937'): say so and show both, instead of picking one. Only the sentence
+        the answer leads with is checked. What you say yourself is an update, not a disagreement."""
         reply, best, trace = answer
-        if best <= 0:
+        lead = next((t for t in trace if t.get("kind") in ("fact", "evidence")), None)
+        if best <= 0 or lead is None or lead.get("source") == "you said":
             return None
-        index = self._number_templates()
-        shown, rivals = [], []
-        for step in trace:
-            if step.get("kind") not in ("fact", "evidence") or step.get("source") == "you said":
-                continue
-            sentence = step.get("sentence") or step["text"]
-            template, numbers = _number_template(sentence)
-            if template is None:
-                continue
-            for e in index.get(template, ()):
-                text = e.get("original", e["text"])
-                if _number_template(text)[1] != numbers and text not in rivals and text != sentence:
-                    rivals.append(text)
-                    if sentence not in shown:
-                        shown.append(sentence)
-        if not rivals:
+        sentence = lead.get("sentence") or lead["text"]
+        value = single_value(sentence)
+        if value is None:
             return None
-        quoted = shown + [r for r in rivals if r not in shown]
-        steps = [{"kind": "evidence", "text": t, "source": next((e["source"] for e in self.knowledge
-                                                                   if t in (e["text"], e.get("original"))), "my notes"),
-                  "sentence": t, "quoted": True} for t in quoted]
-        return "My sources disagree: " + " ".join(quoted), 0.0, steps
+        quoted = [(sentence, lead["source"])]
+        for e in self._stated_values().get(value[0], ()):
+            text = e.get("original", e["text"])
+            text = text if single_value(text) else e["text"]
+            if values_differ(value, single_value(text)) and text not in [q for q, _ in quoted]:
+                quoted.append((text, e["source"]))
+        if len(quoted) < 2:
+            return None
+        steps = [{"kind": "evidence", "text": t, "source": source, "sentence": t, "quoted": True}
+                 for t, source in quoted]
+        return "My sources disagree: " + " ".join(t for t, _ in quoted), 0.0, steps
 
-    def _number_templates(self) -> dict:
-        """Sentences grouped by their wording with the numbers taken out. Rebuilt when knowledge changes."""
+    def _stated_values(self) -> dict:
+        """Sentences that give a single value, grouped by what it is a value of. Rebuilt when knowledge changes."""
         key = (len(self.knowledge), id(self.knowledge[-1]) if self.knowledge else None)
-        if getattr(self, "_templates_key", None) != key:
+        if getattr(self, "_values_key", None) != key:
             index = {}
             for e in self.knowledge:
-                if e.get("source") == "you said":
-                    continue
-                for text in {e["text"], e.get("original", e["text"])}:
-                    template = _number_template(text)[0]
-                    if template is not None:
-                        index.setdefault(template, []).append(e)
-            self._templates, self._templates_key = index, key
-        return self._templates
+                value = single_value(e["text"]) if e.get("source") != "you said" else None
+                if value is not None:
+                    index.setdefault(value[0], []).append(e)
+            self._values, self._values_key = index, key
+        return self._values
 
     def explain(self, text: str, _depth: int = 0):
         """Answer a question in the model's own words, with the reasoning steps.
@@ -1102,7 +1094,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         if kind == "yesno":
             proof = (self._prove_either(text) or self._prove(text) or self._check_claim(text)
                      or self._can_question(text) or self._said_so(text))
-            if proof:
+            if proof and self._holds(text, proof):
                 return proof
             hedged = links.closed_world(text)  # everything I know points elsewhere: a hedged no
             if hedged:
@@ -1182,6 +1174,18 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
                     step["features"] = features[step["sentence"]]
         return " ".join(parts), confidence, steps
 
+    @staticmethod
+    def _holds(text: str, proof) -> bool:
+        """A last look at a yes: "People believe Tom is rich" does not make it so, and a letter "written by Clara
+        to Hugo" was not written by Hugo. Anything but a yes passes."""
+        reply, _, steps = proof
+        if not reply.startswith(("Yes", "Probably yes")):
+            return True
+        said = [t.get("sentence") or t["text"] for t in steps if t["kind"] != "inference"]
+        if any(unreal(s, text) for s in said) or (len(said) == 1 and beside(said[0], text)):
+            return False
+        return "by" not in tokenize(text) or any(says_so(text, s) for s in said)
+
     def _said_so(self, text: str):
         """"Are octopuses venomous?" when a studied sentence says exactly that (and nothing denies it)."""
         words = tokenize(text)
@@ -1189,15 +1193,11 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             return None
         if _DENIES.search(text):
             return None  # "Did she not ...?" is too easy to get backwards
-        past = words[0] in ("did", "was", "were", "had")
-        # each word asked about, with the ways a sentence may write it ("win" is also "won")
-        wanted = [{stem(w)} | ({stem(f) for f in past_forms(w)} if past else set()) for w in keywords(text)]
-        if len(wanted) < 2:
+        if len(keywords(text)) < 2:
             return None
         for entry in self.knowledge:
             for clause in re.split(r";|,\s+(?:and|but|though|although|while|whereas)\s+", rsn.clean(entry["text"])):
-                heard = {stem(t) for t in tokenize(clause)}
-                if (all(forms & heard for forms in wanted) and not _DENIES.search(clause)
+                if ((says_so(text, clause) or describes(text, clause)) and not _DENIES.search(clause) and not unreal(entry["text"], text)
                         and len(clause.split()) <= 30):
                     step = {"kind": "evidence", "text": entry["text"], "source": entry["source"],
                             "sentence": entry["text"]}
