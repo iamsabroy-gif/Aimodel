@@ -7,7 +7,7 @@ import io
 import json
 from typing import Callable, Iterable
 
-from .documents import MARKDOWN, extract, markdown_to_text
+from .documents import MARKDOWN, decode_text, extract, markdown_to_text
 
 # Column / key names that mark a question-and-answer dataset, in order of preference.
 PROMPT_KEYS = ("prompt", "question", "instruction", "input", "query", "q", "user", "human")
@@ -84,14 +84,14 @@ def import_dataset(model, name: str, content: str | bytes,
     Question/answer rows become taught replies; prose is read like a document.
     `progress(done, total, message)` is called as it goes.
     """
-    is_pdf = name.lower().endswith(".pdf")
-    if is_pdf:
+    kind = {".pdf": "PDF", ".docx": "Word"}.get(name.lower()[name.rfind("."):] if "." in name else "")
+    if kind:
         content = extract(name, content)  # raises DocumentError with advice if it can't be read
-    elif isinstance(content, bytes):
-        content = content.decode("utf-8", errors="replace")
+    else:
+        content = decode_text(name, content)
     data = parse(name, content)
-    if is_pdf:
-        data["format"] = "PDF"
+    if kind:
+        data["format"] = kind
     pairs = data["pairs"][:MAX_PAIRS]
     total = len(pairs) + (1 if data["text"].strip() else 0)
     learned = 0

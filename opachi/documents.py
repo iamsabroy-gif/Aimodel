@@ -1,12 +1,14 @@
-"""Turn files people actually have (markdown, PDF) into plain text the model can read.
+"""Turn files people actually have (markdown, Word, PDF) into plain text the model can read.
 
-Markdown needs nothing extra. PDF needs the optional, pure-Python `pypdf` package (pip install pypdf).
+Markdown and Word (.docx) need nothing extra. PDF needs the optional, pure-Python `pypdf` package (pip install pypdf).
 """
 
 from __future__ import annotations
 
 import io
 import re
+import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter
 
 MARKDOWN = (".md", ".markdown", ".mdown", ".mkd")
@@ -167,14 +169,80 @@ def pdf_to_text(data: bytes) -> str:
     return unwrap("\n\n".join(kept))
 
 
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+MAX_DOCX = 50_000_000  # bytes of text markup once unpacked
+
+
+def docx_to_text(data: bytes) -> str:
+    """The text of a Word document: its paragraphs, and each table row as one line. Standard library only."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if z.getinfo("word/document.xml").file_size > MAX_DOCX:
+                raise DocumentError("That Word document is too big.")
+            xml = z.read("word/document.xml")
+        if b"<!DOCTYPE" in xml[:2000]:  # Word never writes one; it could be used to blow up the reader
+            raise DocumentError("That Word document looks damaged.")
+        body = ET.fromstring(xml).find(_W + "body")
+    except (zipfile.BadZipFile, KeyError, ET.ParseError, RuntimeError, NotImplementedError):
+        raise DocumentError("I couldn't open that Word document. It may be damaged or password-protected.") from None
+
+    def words(paragraph) -> str:
+        out = []
+        for e in paragraph.iter():
+            if e.tag == _W + "t":
+                out.append(e.text or "")
+            elif e.tag in (_W + "tab", _W + "br", _W + "cr"):
+                out.append(" ")
+        return " ".join("".join(out).split())
+
+    def blocks(parent) -> list[str]:
+        lines = []
+        for e in parent:
+            if e.tag == _W + "p":
+                lines.append(words(e))
+            elif e.tag == _W + "tbl":
+                for row in e.iter(_W + "tr"):
+                    cells = [" ".join(filter(None, map(words, c.iter(_W + "p")))) for c in row.findall(_W + "tc")]
+                    lines.append(": ".join(c for c in cells if c))
+            elif e.tag in (_W + "sdt", _W + "sdtContent"):
+                lines += blocks(e)
+        return lines
+
+    # a heading or a list item has no full stop: give it one, so it isn't glued to the next line
+    lines = [line if line.endswith(_END) else line + "." for line in (blocks(body) if body is not None else []) if line]
+    text = "\n\n".join(lines)
+    if not text:
+        raise DocumentError("That Word document has no text I can read.")
+    return text
+
+
+def decode_text(name: str, data: bytes | str) -> str:
+    """A text file's contents. A photo, recording or other file that isn't text is refused, not learned as noise."""
+    if isinstance(data, bytes):
+        if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            data = data.decode("utf-16", errors="replace")  # how Windows may save "Unicode" text
+        else:
+            data = data.decode("utf-8-sig", errors="replace")
+    start = data[:20000]
+    odd = sum(c == "\ufffd" or (c < " " and c not in "\t\n\r\f") for c in start)
+    if "\0" in start or odd > 0.1 * max(1, len(start)):
+        raise DocumentError(f"I can't read {name}. I read text, Word (.docx), PDF, CSV and JSON files, "
+                            "not photos, recordings or older .doc files.")
+    return data
+
+
 def extract(name: str, data: bytes | str) -> str:
-    """Plain text for a file of any kind we understand. Text and markdown come as text or bytes; PDF as bytes."""
+    """Plain text for a file of any kind we understand. Text and markdown come as text or bytes; PDF and Word as bytes."""
     lower = name.lower()
     if lower.endswith(".pdf"):
         if isinstance(data, str):
             raise DocumentError("A PDF has to be read from the file itself, not from text.")
         return pdf_to_text(data)
-    text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
+    if lower.endswith(".docx"):
+        if isinstance(data, str):
+            raise DocumentError("A Word document has to be read from the file itself, not from text.")
+        return docx_to_text(data)
+    text = decode_text(name, data)
     if lower.endswith(MARKDOWN):
         return markdown_to_text(text)
     return text

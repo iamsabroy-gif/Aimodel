@@ -139,8 +139,8 @@ On Windows use `start.bat` / `start.bat --phone`. Or run it yourself:
   such as `http://192.168.1.20:8765/?token=...`. Open it on the phone (same Wi-Fi). Anyone with that link
   can use and teach your model, so keep it to a network you trust. (Add to Home screen needs HTTPS or
   `localhost` to install as an app; over plain Wi-Fi it still works as a normal web page.)
-- **Chat** tab: talk to it; 👍/👎 teach it what you like (👎 lets you type a better answer); *Why?* shows its reasoning.
-- **Train** tab: pick dataset files (`.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.jsonl`), paste text, or give a web link.
+- **Chat** tab: talk to it; tap the paper clip to give it a file and ask about it right away; 👍/👎 teach it what you like (👎 lets you type a better answer); *Why?* shows its reasoning.
+- **Train** tab: pick dataset files (`.txt`, `.md`, `.docx`, `.pdf`, `.csv`, `.tsv`, `.json`, `.jsonl`), paste text, or give a web link.
   Files with question/answer columns (`question`/`answer`, `prompt`/`response`, `instruction`/`output`...) become
   taught replies (up to 5,000 rows per file); other text is read as knowledge. Then run *Start training*,
   a *Study session*, a *Quiz*, or the standard scorecard.

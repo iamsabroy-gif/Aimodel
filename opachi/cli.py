@@ -31,7 +31,7 @@ Greetings (hello, how are you, thanks, bye - I already know many):
   teaches me which replies you like.
 
 Your data and the internet:
-  /read <file or url>             learn from a text, markdown or PDF file (PDF needs: pip install pypdf) or a web page
+  /read <file or url>             learn from a text, markdown, Word (.docx) or PDF file (PDF needs: pip install pypdf) or a web page
   /web <question>                 look something up on Wikipedia and answer
   /online on|off                  allow automatic web lookups (now: {online})
   /why                            show my reasoning for the last answer

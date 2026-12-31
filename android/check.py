@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+import zipfile
 
 
 def adb(*args, check=True, binary=False):
@@ -102,6 +103,12 @@ with open("notes.txt", "w") as f:
 adb("push", "notes.txt", notes)
 adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + notes)
 
+with zipfile.ZipFile("letter.docx", "w") as z:
+    z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+               "<w:body><w:p><w:r><w:t>The gym membership ends on 30 June 2027.</w:t></w:r></w:p></w:body></w:document>")
+adb("push", "letter.docx", "/sdcard/Download/letter.docx")
+adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file:///sdcard/Download/letter.docx")
+
 launch()
 say("My sister Priya lives in Delhi", "Got it: Your sister Priya lives in Delhi")
 say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
@@ -115,6 +122,12 @@ time.sleep(3)
 picture("2-train")
 tap("Chat$")
 say("When does the car insurance expire?", r"14 March 2027")
+
+tap("^Attach a file$")
+choose(r"^letter\.docx$")
+wait(r"^I've read letter\.docx and learned", 60)
+say("When does the gym membership end?", r"30 June 2027")
+picture("2b-attached")
 
 tap("Brain$")
 wait("^app 1")
