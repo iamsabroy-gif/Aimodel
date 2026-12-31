@@ -76,6 +76,40 @@ class TestDisagreements(unittest.TestCase):
         self.assertIn("3", ask(m, "How many toys does Tom have?"))
 
 
+class TestYesNoFromText(unittest.TestCase):
+    def setUp(self):
+        self.m = model("Marie Curie was a physicist. She was born in Warsaw in 1867. "
+                       "Marie Curie was the first woman to win a Nobel Prize. Marie Curie died in 1934. "
+                       "The waggle dance was explained by Karl von Frisch, who won a Nobel Prize in 1973.")
+
+    def test_a_sentence_that_says_so(self):
+        self.assertIn("yes", ask(self.m, "Did Marie Curie win a Nobel Prize?").lower())
+        self.assertIn("yes", ask(self.m, "Did Marie Curie die in 1934?").lower())
+
+    def test_nothing_said_or_a_negated_question_is_not_a_yes(self):
+        self.assertNotIn("yes", (ask(self.m, "Did Marie Curie die in 1950?") or "").lower())
+        self.assertNotIn("yes", (ask(self.m, "Did Marie Curie not win a Nobel Prize?") or "").lower())
+
+    def test_she_is_spelled_out_when_the_question_names_only_a_thing(self):
+        self.m.respond("Who was Marie Curie?", learn=False)
+        reply = ask(self.m, "Did she win a Nobel Prize?")
+        self.assertIn("Marie Curie", reply)
+        self.assertNotIn("Frisch", reply)
+
+
+class TestReading(unittest.TestCase):
+    def test_percent_signs_are_kept_in_facts(self):
+        from opachi import reasoning as rsn
+        fact = rsn.extract_fact("Around 71% of the Earth's surface is covered by oceans.")
+        self.assertIn("71%", fact["subj"])
+
+    def test_its_that_belongs_to_the_question_is_left_alone(self):
+        m = model("Mars is the fourth planet from the Sun.", "Melanin is the pigment that gives skin its color.")
+        m.respond("What is Mars?", learn=False)
+        self.assertEqual(m.follow_up("What gives skin its color?")[0], "What gives skin its color?")
+        self.assertIn("Mars", m.follow_up("How long is its day?")[0])
+
+
 class TestChatReleaseTrial(unittest.TestCase):
     def test_every_case_without_a_writer(self):
         with open(os.path.join(ROOT, "tests", "fixtures", "chat_release.json"), encoding="utf-8") as f:
