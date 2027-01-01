@@ -222,6 +222,11 @@ document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
 
 // ---- chat
 const log = $("log");
+// keep the newest message in view when the keyboard opens or the phone is turned
+let atEnd = true;
+log.addEventListener("scroll", () => { if (log.clientHeight === log.lastHeight) atEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 40; });
+addEventListener("resize", () => { log.lastHeight = log.clientHeight; if (atEnd) log.scrollTop = log.scrollHeight; });
+log.lastHeight = log.clientHeight;
 function add(cls, html) {
   const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html;
   log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
@@ -361,7 +366,9 @@ $("attach").onchange = async (e) => {
 function showShared() {
   let items = [];
   try { items = JSON.parse(OpachiPhone.takeShared()); } catch (e) { return; }
-  if (items.length) document.querySelector("[data-t=chat]").click();
+  if (!items.length) return;
+  document.querySelector("[data-t=chat]").click();
+  if (document.activeElement) document.activeElement.blur();  // or the keyboard comes back over the buttons
   for (const it of items) {
     if (it.error) { add("ai", "<span class='err'>" + esc(it.error) + "</span>"); continue; }
     const link = it.text && it.text.length < 300 && (it.text.match(/https?:\/\/\S+/) || [])[0];

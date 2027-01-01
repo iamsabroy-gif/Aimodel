@@ -158,22 +158,10 @@ if SDK > 30:  # Android 11's file list ignores simulated touches, so it can't be
     adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
     tap("^Share$")
     tap("^Opachi$")
-    spot = wait("^Learn it$")[3]
-    time.sleep(3)
-    picture("3a-before-learn")
-    def focus(when):
-        out = adb("shell", "dumpsys", "window", check=False)
-        print(when, spot, [s for s in screen() if s[0] in ("Learn it", "Not now", "Send")])
-        print("\n".join(l.strip() for l in out.splitlines() if re.search("mCurrentFocus|mFocusedApp|mInputMethodTarget|imeLayeringTarget", l)))
-        tops = adb("shell", "dumpsys", "activity", "activities", check=False)
-        print("\n".join(l.strip() for l in tops.splitlines() if re.search("ResumedActivity|app.opachi/.MainActivity", l))[:1500])
-    focus("before the tap")
-    for n in range(3):
-        adb("shell", "input", "tap", *map(str, wait("^Learn it$", 5)[3]))
-        time.sleep(3)
-        focus(f"after tap {n + 1}")
-        if not any(s[0] == "Learn it" for s in screen()):
-            break
+    wait("^Learn it$")
+    time.sleep(2)
+    picture("3a-shared-file")
+    tap("^Learn it$")  # one tap must do: the keyboard from the last question once came back over this button
     wait(r"^I've read shared\.txt and learned")
     say("When does the library close?", r"6:30 pm")
 picture("3b-shared")

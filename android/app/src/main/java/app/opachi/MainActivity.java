@@ -14,6 +14,7 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -117,7 +118,11 @@ public class MainActivity extends Activity {
                 offer("text", text.toString().trim(), -1, null);
             }
             for (Uri file : files) takeInFile(file);
-            runOnUiThread(() -> web.evaluateJavascript("window.opachiShared && opachiShared()", null));
+            runOnUiThread(() -> {
+                // if you had been typing, the keyboard would come back over the buttons
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(), 0);
+                web.evaluateJavascript("window.opachiShared && opachiShared()", null);
+            });
         }).start();
     }
 
