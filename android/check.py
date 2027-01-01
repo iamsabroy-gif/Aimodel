@@ -262,7 +262,7 @@ launch()
 # the microphone: fetch the voice model, allow listening once, and turn what it hears into text
 tap("Brain$")
 reach(r"^Add Voice")
-wait("^Ready. It uses 1683 MB", 900)
+wait("^Ready. It uses 1684 MB", 900)
 tap("Chat$")
 tap("^Speak$")
 tap("(?i)^(while using the app|only this time|allow)$")
