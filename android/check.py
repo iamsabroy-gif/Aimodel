@@ -52,6 +52,11 @@ def wait(pattern, seconds=60, last=False):
 
 def tap(pattern, seconds=60, last=False):
     x, y = wait(pattern, seconds, last)[3]
+    for _ in range(10):  # a window still sliding in, or a list still scrolling, isn't where it will be
+        time.sleep(0.7)
+        before, (x, y) = (x, y), wait(pattern, seconds, last)[3]
+        if (x, y) == before:
+            break
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1)
 

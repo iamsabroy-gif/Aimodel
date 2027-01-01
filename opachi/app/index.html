@@ -373,6 +373,7 @@ function showShared() {
     choice(link ? "Learn the text" : "Learn it", () => readInChat(it.name || "the shared text", () => it.name
       ? learnData({name: it.name, base64: OpachiPhone.sharedFile(it.id)}) : learnData({name: "shared text", text: it.text})));
     choice("Not now", () => { if (it.id != null) OpachiPhone.dropShared(it.id); card.remove(); });
+    log.scrollTop = log.scrollHeight;  // now that its buttons are there
   }
 }
 $("attachLabel").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("attach").click(); } };
