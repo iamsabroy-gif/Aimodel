@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from opachi import helper
+from opachi.documents import notes_from_photo
 from opachi.helper import Helper, HelperError, Unsure, agree, backed, follows_up, may_try, readable, split_question, translation, unsupported, wants_writing
 from opachi.server import AppState
 
@@ -32,7 +33,9 @@ ENGINE = textwrap.dedent('''\
                 self.send_response(200); self.end_headers()
                 self.wfile.write(json.dumps({"data": [{"index": i, "embedding": r} for i, r in enumerate(rows)]}).encode()); return
             said = b["messages"][-1]["content"]
-            if "using only the notes" in b["messages"][0]["content"]:
+            if isinstance(said, list):  # a recording or a photo
+                out = "language English<asr_text>My sister lives in Delhi." if said[0]["type"] == "input_audio" and "--mmproj" in sys.argv else "TOTAL 60\\n" * 9
+            elif "using only the notes" in b["messages"][0]["content"]:
                 said = said if "doctor for teeth" in said else ""
                 out = "Your dentist is Dr Mehta." if said else "NOT FOUND"
             else: out = "Dear sister, see you on Monday!" if "message" in said else "Paris." if "France" in said else "Answer %%s." %% os.urandom(4).hex() if "Who is" in said else "ECHO " + b["messages"][0]["content"]
@@ -82,6 +85,13 @@ class TestRules(unittest.TestCase):
         self.assertFalse(backed("Who runs the shop?", "Ravi runs the shop in Pune.", ["Ravi runs a school.", "The shop is in Pune."]))
         self.assertTrue(readable("How long is yoghurt good?"))
         self.assertFalse(readable("Can penguins fly?"))
+
+    def test_a_bill_becomes_notes(self):
+        notes = notes_from_photo("SHARMA ELECTRICALS\nBill No: 4471\nLED Bulb 9W 2 x 120.00 240.00\nCeiling Fan 1 x 2,450.00 2,450.00\nGST 18% 484.20\nTOTAL 3,174.20")
+        self.assertEqual(notes.split("\n"), ["The bill number on the Sharma Electricals bill is 4471.", "The LED Bulb on the Sharma Electricals bill costs 240.00 (9W 2 x 120.00).",
+                                             "The Ceiling Fan on the Sharma Electricals bill costs 2,450.00 (1 x 2,450.00).", "The GST on the Sharma Electricals bill is 484.20 (18%).",
+                                             "The total on the Sharma Electricals bill is 3,174.20."])
+        self.assertEqual(notes_from_photo("The library opens at nine and\ncloses at six."), "The library opens at nine and closes at six.")
 
     def test_translation(self):
         self.assertEqual(translation("Translate to Hindi: I am late."), ("Hindi", "I am late."))
@@ -133,6 +143,28 @@ class TestWithEngine(unittest.TestCase):
         r = self.state.chat("Who is the doctor for teeth?")
         self.assertEqual((r["reply"], r["source"]), ("Your dentist is Dr Mehta.", "reading"))
         self.assertIn("My dentist is Dr Mehta.", [t["text"] for t in r["trace"]])
+
+    def test_hears_and_sees(self):
+        h = self.state.helper
+        self.assertRaises(HelperError, h.hear, b"RIFF")
+        for model in ("qwen3-asr", "paddleocr-vl"):
+            self.assertFalse(h.has(model))
+            for path, _ in h._files(model):
+                open(path, "w").close()
+            self.assertTrue(h.has(model))
+        self.assertEqual(h.hear(b"RIFF"), "My sister lives in Delhi.")
+        self.assertEqual(h.see(b"\xff\xd8"), "TOTAL 60\nTOTAL 60\nTOTAL 60")  # a runaway repeat is cut
+        self.assertEqual(list(h._runs), ["big"])  # one big model in memory at a time
+        h.delete("qwen3-asr")
+        self.assertEqual((h.can("hear"), h.can("see"), h.ready), (None, "paddleocr-vl", True))
+
+    def test_speed_is_remembered(self):
+        h = self.state.helper
+        self.assertIsNone(h.speed("qwen3-4b"))
+        h._note_speed("granite-1b", 20.0)
+        again = Helper(h.folder)
+        self.assertEqual(again.speed("granite-1b"), 15.0)
+        self.assertLess(again.speed("qwen3-4b"), 7)
 
     def test_what_was_erased_is_gone(self):
         h = self.state.helper
@@ -203,6 +235,19 @@ class TestDownload(unittest.TestCase):
         self.assertTrue(h.ready)
         h.delete()
         self.assertFalse(h.ready)
+
+    def test_an_extra_leaves_the_chat_model_alone(self):
+        extra = {"role": "hear", **{k: self.entry[k] for k in ("url", "size", "sha256")}, "second": self.entry}
+        with mock.patch.dict(helper.MODELS, {"qwen3-asr": extra}), mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1"}), tempfile.TemporaryDirectory() as folder:
+            h = Helper(folder)
+            open(h.path("granite-1b"), "w").close()
+            h._todo = ["qwen3-asr"]
+            h._fetch()
+            self.assertEqual((h.error, h.has("qwen3-asr"), h.has("granite-1b")), ("", True, True))
+            with mock.patch.dict(helper.MODELS, {helper.DEFAULT: self.entry}):
+                h._todo = [helper.DEFAULT]
+                h._fetch()
+            self.assertEqual((h.has(helper.DEFAULT), h.has("granite-1b"), h.has("qwen3-asr")), (True, False, True))
 
     def test_wrong_file_is_thrown_away(self):
         h = self.fetch(sha256="0" * 64)

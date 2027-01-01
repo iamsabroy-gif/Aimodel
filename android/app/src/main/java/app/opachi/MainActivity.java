@@ -1,9 +1,11 @@
 package app.opachi;
 
 import android.annotation.SuppressLint;
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
@@ -16,6 +18,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -46,12 +49,13 @@ import java.util.List;
 
 /** Shows Opachi's own pages, served by the Python model running inside this app (opachi/phone.py). */
 public class MainActivity extends Activity {
-    private static final int PICK_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3;
+    private static final int PICK_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3, MICROPHONE = 4;
 
     private FrameLayout frame;
     private WebView web;
     private TextView message;
     private ValueCallback<Uri[]> picked;
+    private PermissionRequest listening;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -212,6 +216,22 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            /** The page's microphone button: only our own page, only sound, and only if you allow it. */
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                String[] wanted = request.getResources();
+                if (!"127.0.0.1".equals(request.getOrigin().getHost()) || wanted.length != 1
+                        || !PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(wanted[0])) {
+                    request.deny();
+                } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(wanted);
+                } else {
+                    if (listening != null) listening.deny();
+                    listening = request;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MICROPHONE);
+                }
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (picked != null) picked.onReceiveValue(null);
@@ -307,6 +327,15 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (request != MICROPHONE || listening == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) listening.grant(listening.getResources());
+        else listening.deny();
+        listening = null;
     }
 
     private static Uri[] files(int result, Intent data) {

@@ -1,4 +1,4 @@
-"""The chat helper: a small ready-made language model for what Opachi can't do itself, such as writing and small talk.
+"""The models inside Opachi that do what its own code can't, such as writing, small talk, voice and photos.
 
 Opachi answers first, from your notes and its own reasoning. The helper is asked only to write something ("write a
 birthday message for my sister") or when Opachi has no answer, and its replies say so. It is never asked about your
@@ -11,6 +11,7 @@ The models are downloaded once, when you ask for them, and then run on this devi
 from __future__ import annotations
 
 import atexit
+import base64
 import hashlib
 import json
 import os
@@ -32,7 +33,8 @@ from .text import STOPWORDS
 
 _QWEN = {"chat_template_kwargs": {"enable_thinking": False}}
 # Each is a GGUF file at a fixed address, checked against its SHA-256. "memory" is what the device should have in all.
-# "chat" models write and talk (you pick one), "find" looks notes up by meaning.
+# "chat" models write and talk (you pick one), "find" looks notes up by meaning,
+# "hear" and "see" are extras that turn speech and photos into text. Those need a "second" file, the part that listens or looks.
 MODELS = {
     "qwen3-8b": {"role": "chat", "title": "Best, for computers", "name": "Qwen3 8B", "by": "the Qwen team at Alibaba", "licence": "Apache 2.0", "ask": _QWEN, "computer": True,
                  "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/7c41481f57cb95916b40956ab2f0b139b296d974/Qwen3-8B-Q4_K_M.gguf",
@@ -40,17 +42,36 @@ MODELS = {
     "qwen3-4b": {"role": "chat", "title": "Smartest, slow", "name": "Qwen3 4B", "by": "the Qwen team at Alibaba", "licence": "Apache 2.0", "ask": _QWEN,
                  "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf",
                  "size": 2497281312, "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a", "memory": 7_000_000_000},
-    "qwen3-1.7b": {"role": "chat", "title": "Balanced", "name": "Qwen3 1.7B", "by": "the Qwen team at Alibaba", "licence": "Apache 2.0", "ask": _QWEN,
+    "granite-1b": {"role": "chat", "title": "Recommended", "name": "Granite 4.0 1B", "by": "IBM", "licence": "Apache 2.0", "ask": {},
+                   "url": "https://huggingface.co/unsloth/granite-4.0-1b-GGUF/resolve/cfdca559b6af6d2d6c443a5e51d8700ec04d67c9/granite-4.0-1b-Q4_K_M.gguf",
+                   "size": 1023645792, "sha256": "ebec82f541df1fe74f9a8d1235122e6facb6098b6da2b8f7457ec292f1238d4e", "memory": 4_000_000_000},
+    "qwen3-1.7b": {"role": "chat", "title": "Warmer writing", "name": "Qwen3 1.7B", "by": "the Qwen team at Alibaba", "licence": "Apache 2.0", "ask": _QWEN,
                    "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf",
                    "size": 1107409472, "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897", "memory": 5_000_000_000},
     "qwen3-0.6b": {"role": "chat", "title": "Smaller", "name": "Qwen3 0.6B", "by": "the Qwen team at Alibaba", "licence": "Apache 2.0", "ask": _QWEN,
                    "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/23749fefcc72300e3a2ad315e1317431b06b590a/Qwen3-0.6B-Q8_0.gguf",
                    "size": 639446688, "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031", "memory": 2_500_000_000},
+    "qwen3-asr": {"role": "hear", "title": "Voice: talk instead of typing", "name": "Qwen3-ASR 0.6B", "by": "the Qwen team at Alibaba", "licence": "Apache 2.0", "ask": {},
+                  "url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/Qwen3-ASR-0.6B-Q8_0.gguf",
+                  "size": 804749536, "sha256": "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d", "memory": 3_500_000_000,
+                  "second": {"url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+                             "size": 214392544, "sha256": "3b5e371a03e7d14bc1b5a66f38ff3c5eec3a99b3f96deb72b3814da9adafb16d"}},
+    "paddleocr-vl": {"role": "see", "title": "Photos: read bills and screenshots", "name": "PaddleOCR-VL 1.8", "by": "PaddlePaddle", "licence": "Apache 2.0", "ask": {}, "look": "OCR:",
+                     "url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF.gguf",
+                     "size": 935768736, "sha256": "01583c92c074f87c87b6b79f40097848fdc79c752eb312dd77dfed4af61414ac", "memory": 5_000_000_000,
+                     "second": {"url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF-mmproj.gguf",
+                                "size": 881770560, "sha256": "7562bdda11508e21e988791409a01b2e65a7e7dd97d8ecd5baec475ec76ab567"}},
     "minilm": {"role": "find", "title": "", "name": "MiniLM L6", "by": "Sentence Transformers", "licence": "Apache 2.0", "ask": {},
                "url": "https://huggingface.co/second-state/All-MiniLM-L6-v2-Embedding-GGUF/resolve/544f204f2eaa2d71361ffc74d6df7170285b286a/all-MiniLM-L6-v2-Q8_0.gguf",
                "size": 25008064, "sha256": "263215c3cadd6e16740741a7624ab4cbb6c8e777688bd5331ecfbf5681c2f8ed", "memory": 0},
 }
 DEFAULT, FIND = "qwen3-0.6b", "minilm"
+
+
+def _size(model: str) -> int:
+    return MODELS[model]["size"] + MODELS[model].get("second", {}).get("size", 0)
+
+
 CLOSE = 0.35  # notes less alike than this have nothing to do with the question
 IDLE = 300  # seconds without a question before its memory is given back
 LONGEST = 400  # tokens in one reply, about 300 words
@@ -261,6 +282,7 @@ class Helper:
         self._runs: dict[str, tuple[str, subprocess.Popen, str, str]] = {}  # model, process, address, key
         self._used = {"big": 0.0, "find": 0.0}
         self._vectors: dict[str, np.ndarray] | None = None
+        self._speed: dict | None = None
         self._indexing = False
         atexit.register(self.stop)
 
@@ -268,8 +290,16 @@ class Helper:
     def path(self, model: str) -> str:
         return os.path.join(self.folder, model + ".gguf")
 
+    def _files(self, model: str) -> list[tuple[str, dict]]:
+        about = MODELS[model]
+        return [(self.path(model), about)] + ([(self.path(model + ".second"), about["second"])] if "second" in about else [])
+
     def has(self, model: str) -> bool:
-        return os.path.exists(self.path(model))
+        return all(os.path.exists(path) for path, _ in self._files(model))
+
+    def can(self, role: str) -> str | None:
+        """The model on this device that can "hear" or "see"."""
+        return next((k for k, m in MODELS.items() if m["role"] == role and self.has(k)), None)
 
     @property
     def key(self) -> str:
@@ -288,13 +318,15 @@ class Helper:
         fits = [k for k, m in MODELS.items() if (not memory or memory >= m["memory"]) and not (phone and m.get("computer"))]
         if not why and not any(MODELS[k]["role"] == "chat" for k in fits) and not self.ready:
             why = "This device has too little memory for it (it needs about 3 GB)."
-        choices = [{"key": k, "title": MODELS[k]["title"], "name": MODELS[k]["name"], "size": MODELS[k]["size"]}
-                   for k in fits if MODELS[k]["role"] == "chat" and not self.has(k)]
+        choices = [{"key": k, "title": MODELS[k]["title"], "name": MODELS[k]["name"], "size": MODELS[k]["size"], "speed": self.speed(k)}
+                   for k in sorted(fits, key=lambda k: MODELS[k]["title"] != "Recommended") if MODELS[k]["role"] == "chat" and not self.has(k)]
+        extras = [{"key": k, "title": MODELS[k]["title"], "name": MODELS[k]["name"], "size": _size(k), "have": self.has(k)}
+                  for k in fits if MODELS[k]["role"] in ("hear", "see")]
         have = [k for k in MODELS if self.has(k)]
         return {"able": not why, "why_not": why, "ready": not why and self.ready, "downloading": self._loading, "done": self._done,
-                "size": sum(MODELS[k]["size"] for k in (self._todo if self._loading else have)),
+                "size": sum(_size(k) for k in (self._todo if self._loading else have)),
                 "models": [f"{MODELS[k]['name']} ({MODELS[k]['by']}, {MODELS[k]['licence']} licence)" for k in (self._todo if self._loading else have)],
-                "choices": choices, "indexing": self._indexing, "error": self.error, "partial": self.partial}
+                "speed": self.speed(self.key) if self.ready else None, "choices": choices, "extras": extras, "hears": not why and bool(self.can("hear")), "sees": not why and bool(self.can("see")), "indexing": self._indexing, "error": self.error, "partial": self.partial}
 
     def download(self, model: str = "") -> bool:
         """Fetch a model in the background. A download that was cut off goes on where it stopped."""
@@ -304,9 +336,10 @@ class Helper:
         if self._loading or self.has(model):
             return False
         for other in MODELS:  # a half-finished download of another one only takes up space
-            if other != model and os.path.exists(self.path(other) + ".part"):
-                os.remove(self.path(other) + ".part")
-        self._todo = [k for k in (FIND, model) if not self.has(k)]
+            for path, _ in self._files(other):
+                if other != model and os.path.exists(path + ".part"):
+                    os.remove(path + ".part")
+        self._todo = [k for k in ((FIND, model) if MODELS[model]["role"] == "chat" else (model,)) if not self.has(k)]
         self._loading, self.error, self._done = True, "", 0
         self._cancel.clear()
         threading.Thread(target=self._fetch, daemon=True).start()
@@ -317,10 +350,14 @@ class Helper:
         try:
             os.makedirs(self.folder, exist_ok=True)
             for model in self._todo:
-                self._fetch_one(self.path(model), MODELS[model], before)
-                if self._cancel.is_set():
-                    return
-                before += MODELS[model]["size"]
+                for path, about in self._files(model):
+                    if not os.path.exists(path):
+                        self._fetch_one(path, about, before)
+                    if self._cancel.is_set():
+                        return
+                    before += about["size"]
+            if not any(MODELS[k]["role"] == "chat" for k in self._todo):
+                return
             with self._lock:  # the new one replaces the one before
                 self.stop("big")
                 for other in MODELS:
@@ -378,16 +415,21 @@ class Helper:
     def cancel(self) -> None:
         self._cancel.set()
 
-    def delete(self) -> None:
+    def delete(self, model: str = "") -> None:
+        """Remove one model, or all of them."""
+        if model and model not in MODELS:
+            raise HelperError("I don't know that model.")
         if self._loading:
             raise HelperError("It is still downloading. Cancel that first.")
         with self._lock:
             self.stop()
-            for model in MODELS:
-                for path in (self.path(model), self.path(model) + ".part"):
-                    if os.path.exists(path):
-                        os.remove(path)
-            self.forget()
+            for one in [model] if model else MODELS:
+                for path, _ in self._files(one):
+                    for file in (path, path + ".part"):
+                        if os.path.exists(file):
+                            os.remove(file)
+            if not model:
+                self.forget()
             self._done, self.error = 0, ""
 
     def forget(self) -> None:
@@ -414,21 +456,23 @@ class Helper:
                "LD_LIBRARY_PATH": os.pathsep.join(filter(None, [here, os.environ.get("LD_LIBRARY_PATH")]))}
         threads = max(1, min(4, (os.cpu_count() or 2) - (1 if (os.cpu_count() or 2) > 2 else 0)))
         how = (["--embedding", "--pooling", "mean", "--ctx-size", "2048", "--batch-size", "2048", "--ubatch-size", "2048"] if find
-               else ["--ctx-size", "2048", "--jinja", "--cache-ram", "0"])
+               else ["--ctx-size", "4096" if "second" in MODELS[model] else "2048", "--jinja", "--cache-ram", "0"])
+        if "second" in MODELS[model]:
+            how += ["--mmproj", self.path(model + ".second")]
         try:
             process = subprocess.Popen(
                 [self.engine, "--model", self.path(model), "--host", "127.0.0.1", "--port", str(port), "--parallel", "1", "--threads", str(threads), *how],
                 cwd=here if os.access(here, os.X_OK) else None, env=env,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError as e:
-            raise HelperError(f"The chat helper can't run on this device ({e.strerror or e}).") from None
+            raise HelperError(f"Opachi's model can't run on this device ({e.strerror or e}).") from None
         address = f"http://127.0.0.1:{port}"
         self._runs[slot] = model, process, address, key
         end = time.time() + 180
         while time.time() < end:
             if process.poll() is not None:
                 self._runs.pop(slot, None)
-                raise HelperError("The chat helper stopped while starting. This device may be short of memory.")
+                raise HelperError("Opachi's model stopped while starting. This device may be short of memory.")
             try:
                 with _local(f"{address}/health", timeout=5) as r:
                     if r.status == 200:
@@ -439,7 +483,7 @@ class Helper:
                 pass
             time.sleep(0.2)
         self.stop(slot)
-        raise HelperError("The chat helper took too long to start.")
+        raise HelperError("Opachi's model took too long to start.")
 
     def _rest(self, slot: str, process: subprocess.Popen) -> None:
         """Give the memory back after a while without questions."""
@@ -463,6 +507,36 @@ class Helper:
                     run[1].wait(5)
                 except subprocess.TimeoutExpired:
                     run[1].kill()
+
+    # ------------------------------------------------------------------ hearing and seeing
+    def _take_in(self, role: str, part: dict, ask: str, most: int) -> str:
+        model = self.can(role)
+        if not model:
+            raise HelperError("Add that in Brain > Opachi's models first.")
+        content = [part] + ([{"type": "text", "text": ask}] if ask else [])
+        with self._lock:
+            self._used["big"] = time.time()
+            address, key = self._start(model)
+            try:
+                return self._stream(address, key, [{"role": "user", "content": content}], most, 0.0, False, 900)
+            finally:
+                self._used["big"] = time.time()
+
+    def hear(self, wav: bytes) -> str:
+        """What was said in a recording (16-bit WAV). Nothing is kept."""
+        data = base64.b64encode(wav).decode()
+        said = self._take_in("hear", {"type": "input_audio", "input_audio": {"data": data, "format": "wav"}}, "", 400)
+        return re.sub(r"^.*?<asr_text>|</?asr_text>", "", said, flags=re.S).strip()
+
+    def see(self, jpeg: bytes) -> str:
+        """The text in a photo. Nothing is kept."""
+        data = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+        said = self._take_in("see", {"type": "image_url", "image_url": {"url": data}}, MODELS[self.can("see")]["look"] if self.can("see") else "", 1200)
+        lines: list[str] = []
+        for line in (x.strip() for x in said.splitlines()):
+            if line and lines[-3:] != [line] * 3:  # small models sometimes repeat a line without end
+                lines.append(line)
+        return "\n".join(lines)
 
     # ------------------------------------------------------------------ finding notes by meaning
     @property
@@ -606,30 +680,57 @@ class Helper:
                 self._used["big"] = time.time()
                 self.partial = ""
         if not said:
-            raise HelperError("The chat helper had nothing to say.")
+            raise HelperError("I couldn't come up with anything.")
         self.history = [{"role": "user", "content": text[:1000]}, {"role": "assistant", "content": said[:2000]}]
         return said
 
-    def _stream(self, address: str, key: str, messages: list[dict], most: int = LONGEST, heat: float = 0.5, show: bool = True) -> str:
+    def _stream(self, address: str, key: str, messages: list[dict], most: int = LONGEST, heat: float = 0.5, show: bool = True, wait: int = 180) -> str:
         body = {"messages": messages, "stream": True, "max_tokens": most, "temperature": heat, "top_p": 0.95, "top_k": 40,
                 **MODELS[self._runs["big"][0]]["ask"]}
         request = urllib.request.Request(address + "/v1/chat/completions", json.dumps(body).encode(),
                                          {"Content-Type": "application/json", "Authorization": "Bearer " + key})
         said, cut = "", False
+        model, pieces, first = self._runs["big"][0], 0, 0.0
         try:
-            with _local(request, timeout=180) as r:
+            with _local(request, timeout=wait) as r:
                 for line in r:
                     if not line.startswith(b"data: ") or line.strip() == b"data: [DONE]":
                         continue
                     choice = (json.loads(line[6:]).get("choices") or [{}])[0]
-                    said += (choice.get("delta") or {}).get("content") or ""
+                    more = (choice.get("delta") or {}).get("content") or ""
+                    said += more
+                    if more:
+                        pieces += 1
+                        first = first or time.time()
                     cut = cut or choice.get("finish_reason") == "length"
                     self.partial = _clean(said) if show else ""
         except (urllib.error.URLError, OSError, ValueError):
             self.stop("big")
-            raise HelperError("The chat helper stopped in the middle. This device may be short of memory.") from None
+            raise HelperError("I had to stop in the middle. This device may be short of memory.") from None
+        if pieces > 20 and time.time() > first:  # remembered, to say how fast the other sizes would be here
+            self._note_speed(model, pieces / (time.time() - first))
         said = _clean(said)
         return said + " …" if cut else said
+
+    def _note_speed(self, model: str, speed: float) -> None:
+        if MODELS[model]["role"] != "chat":
+            return
+        self._speed = {"bytes": speed * MODELS[model]["size"]}  # the time for a word grows with the size of the file
+        try:
+            with open(os.path.join(self.folder, "speed.json"), "w", encoding="utf-8") as f:
+                json.dump(self._speed, f)
+        except OSError:
+            pass
+
+    def speed(self, model: str) -> float | None:
+        """Words a second this device writes with that model, going by the one it has used."""
+        if self._speed is None:
+            try:
+                with open(os.path.join(self.folder, "speed.json"), encoding="utf-8") as f:
+                    self._speed = {"bytes": float(json.load(f)["bytes"])}
+            except (OSError, ValueError, KeyError, TypeError):
+                self._speed = {}
+        return round(0.75 * self._speed["bytes"] / MODELS[model]["size"], 1) if self._speed else None  # a word is about 1.3 pieces
 
 
 def _local(request, timeout: float):

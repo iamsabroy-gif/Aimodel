@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The page talks to the model inside this app over 127.0.0.1; web lookups are off until switched on. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only while you tap the microphone in the chat. Speech is turned into text on the phone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:label="Opachi"
         android:icon="@mipmap/ic_launcher"
@@ -24,6 +28,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/*" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/csv" />
@@ -33,6 +38,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/*" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/csv" />

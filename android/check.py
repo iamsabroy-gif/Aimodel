@@ -61,6 +61,18 @@ def tap(pattern, seconds=60, last=False):
     time.sleep(1)
 
 
+def reach(pattern):
+    """Tap something further down the page."""
+    wide, high = map(int, re.findall(r"\d+", adb("shell", "wm", "size"))[-2:])
+    for _ in range(12):
+        if any(re.search(pattern, s[0]) and s[3][1] < 0.85 * high for s in screen()):
+            return tap(pattern)
+        adb("shell", "input", "swipe", str(wide // 2), str(int(0.7 * high)), str(wide // 2), str(int(0.45 * high)), "400")
+        time.sleep(1)
+    picture("failed")
+    raise SystemExit(f"FAILED: could not reach {pattern}")
+
+
 def choose(pattern):
     """Tap a file in the system's file list, again if the list was not ready for the first tap."""
     for _ in range(5):
@@ -191,14 +203,30 @@ print("ok: closed, reopened and restored")
 
 # the chat helper: fetch the small model, then have it write something on the phone itself
 tap("Brain$")
-tap(r"^Smaller \(639 MB\)$")
+reach(r"^Smaller \(639 MB\)$")
 wait("^Ready. It uses 664 MB", 900)
 picture("5-helper-ready")
 tap("Chat$")
-say("Write a two line poem about rain", "chat helper . not from your notes, may be wrong", 240)
+say("Write a two line poem about rain", "^not from your notes, may be wrong", 240)
 picture("6-helper")
 say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
 say("What is my blood group?", "^I don.t know how to reply to that yet")
 print("ok: the chat helper wrote on the phone, and my notes still answer first")
+# the microphone: fetch the voice model, allow listening once, and turn what it hears into text
+tap("Brain$")
+reach(r"^Add Voice")
+wait("^Ready. It uses 1683 MB", 900)
+tap("Chat$")
+tap("^Speak$")
+tap("(?i)^(while using the app|only this time|allow)$")
+wait("^Stop listening$")
+time.sleep(4)
+picture("7-listening")
+tap("^Stop listening$")
+wait("^Speak$", 300)
+picture("8-heard")
+shown = [s[0] for s in screen()]
+assert not any("can't use the microphone" in t or "stopped" in t or "Error" in t for t in shown), shown
+print("ok: the microphone was heard and turned into text on the phone")
 crashes = adb("logcat", "-d", "-b", "crash")
 assert "app.opachi" not in crashes, crashes

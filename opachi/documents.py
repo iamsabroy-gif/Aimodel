@@ -246,3 +246,52 @@ def extract(name: str, data: bytes | str) -> str:
     if lower.endswith(MARKDOWN):
         return markdown_to_text(text)
     return text
+
+
+# ------------------------------------------------------------------ photos of bills
+_AMOUNT = re.compile(r"^(?:rs\.?|inr|[₹$€£])*-?\d[\d.,]*(?:/-)?$", re.I)
+_COUNT = re.compile(r"^(?:\(?[\d.,]+(?:%|x|×|pcs?|nos?|kg|g|ml|l|w)?\)?|x|×|\*|@|=|:|rs\.?|inr|[₹$€£]|qty)$", re.I)
+_BILL_LABEL = re.compile(r"^(?P<what>[^\W\d_][\w .#/-]{0,30}?)\s*:\s*(?P<value>\S.*)$")
+_TOTALS = re.compile(r"total|tax|gst|vat|discount|disc\b|cash|change|paid|balance|amount|tip|service|round", re.I)
+
+
+def _bill_line(line: str) -> tuple[str, str, str] | None:
+    """'Ceiling Fan 1 x 2,450.00 2,450.00' -> ('Ceiling Fan', '1 x 2,450.00', '2,450.00')."""
+    words = line.split()
+    if len(words) < 2 or not _AMOUNT.match(words[-1]):
+        return None
+    n = len(words) - 1
+    while n and _COUNT.match(words[n - 1]):
+        n -= 1
+    what = " ".join(words[:n]).strip(" .-:")
+    return (what, " ".join(w for w in words[n:-1] if w not in ("=", ":")), words[-1]) if re.search(r"[^\W\d_]{2}", what) else None
+
+
+def notes_from_photo(text: str) -> str:
+    """Sentences to learn from what was read in a photo.
+
+    A bill says "TOTAL 3,174.20"; to answer a question it has to say what that belongs to: "The total on the Sharma
+    Electricals bill is 3,174.20." Other text only has its broken lines joined again.
+    """
+    lines = [re.sub(r"\s+", " ", x).strip(" -*|#") for x in text.splitlines()]
+    lines = [x for x in lines if x]
+    sums = [x for x in lines if _bill_line(x)]
+    if len(sums) < 2 or len(sums) * 4 < len(lines):
+        out = ""
+        for line in lines:
+            out += line + ("\n" if re.search(r"[.!?:।]$", line) else " ")
+        return out.strip()
+    shop = next((x for x in lines[:3] if x not in sums and ":" not in x and len(re.findall(r"[^\W\d_]", x)) > 2 and not re.search(r"\d{3}", x)), "")
+    bill = f"the {shop.title() if shop.isupper() else shop} bill" if shop else "the bill"
+    low = lambda t: " ".join(w if w.isupper() and len(w) < 5 and w not in ("CASH", "TAX", "DATE", "BILL", "NO", "PAID") else w.lower() for w in t.split())  # noqa: E731
+    out = []
+    for line in lines:
+        label, m = _BILL_LABEL.match(line), _bill_line(line)
+        if label and not re.search(r"\bhttps?$", label["what"]):
+            what = re.sub(r"\bno\.?$", "number", low(label["what"]))
+            out.append(f"The {what} on {bill} is {label['value']}.")
+        elif m:
+            what, more, paid = m
+            extra = f" ({more})" if more else ""
+            out.append(f"The {low(what)} on {bill} is {paid}{extra}." if _TOTALS.search(what) else f"The {what} on {bill} costs {paid}{extra}.")
+    return "\n".join(out)

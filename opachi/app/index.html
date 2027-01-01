@@ -43,6 +43,7 @@ padding:4px 10px;font-size:13px;min-height:30px}
 .sys{align-self:center;color:var(--dim);font-size:13px;text-align:center;max-width:92%}
 .attach{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:var(--dim);cursor:pointer}
 .attach:active,.attach:focus-visible{color:var(--accent)}
+#mic.on{color:#e5484d}
 .attach.busy{opacity:.4;pointer-events:none}
 form.compose{align-items:center;display:flex;gap:8px;padding:10px 12px calc(10px);border-top:1px solid var(--line);background:var(--panel)}
 input,textarea,select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);
@@ -89,8 +90,9 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
   <section id="chat" class="on">
     <div id="log"><div class="sys">Say hello, ask a question, or tell me a fact like “My sister lives in Delhi”.<br>To give me your notes, tap the paper clip and choose a file.</div></div>
     <form class="compose" id="compose">
-      <label class="attach" id="attachLabel" role="button" tabindex="0" aria-label="Attach a file" title="Attach a file"><input type="file" id="attach" accept=".txt,.md,.markdown,.pdf,.docx,.csv,.tsv,.json,.jsonl,.ndjson,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg></label>
+      <label class="attach" id="attachLabel" role="button" tabindex="0" aria-label="Attach a file" title="Attach a file"><input type="file" id="attach" accept="image/*,.txt,.md,.markdown,.pdf,.docx,.csv,.tsv,.json,.jsonl,.ndjson,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg></label>
       <input id="msg" placeholder="Message Opachi" autocomplete="off" enterkeyhint="send">
+      <button type="button" class="attach" id="mic" aria-label="Speak" title="Speak" hidden style="background:none;border:0;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <button class="primary" id="send" style="flex:none">Send</button>
     </form>
   </section>
@@ -157,13 +159,14 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
       <div class="note" id="verNote"></div>
     </div>
     <div class="card">
-      <h2>Chat helper</h2>
-      <div class="note">Small ready-made models for what Opachi can't do itself: writing messages, stories and ideas, translating, small talk, and finding notes that use other words than your question. Opachi still answers first, from your notes. The helper runs on this device, so nothing you type is sent anywhere. It is often wrong about facts, so its replies are marked.</div>
+      <h2>Opachi's models</h2>
+      <div class="note">Opachi answers from your notes first. These models add the rest: writing messages and ideas, translating, small talk, finding notes that use other words than your question, and turning speech and photos into text. They run on this device, so nothing you type, say or show is sent anywhere. Replies that aren't from your notes are marked, because they can be wrong.</div>
       <div class="bar" id="hBarBox" hidden><i id="hBar"></i></div>
       <div class="note" id="hState"></div>
       <div class="note" id="hName"></div>
-      <label class="sw" id="hOnRow" hidden>Use the chat helper<input type="checkbox" id="hOn" style="width:auto"></label>
+      <label class="sw" id="hOnRow" hidden>Use these models<input type="checkbox" id="hOn" style="width:auto"></label>
       <div class="row" style="flex-direction:column" id="hChoices"></div>
+      <div class="row" style="flex-direction:column" id="hExtras"></div>
       <div class="row"><button class="secondary" id="hBtn" hidden></button></div>
     </div>
     <div class="card" id="backupCard" hidden>
@@ -261,7 +264,7 @@ $("compose").onsubmit = async (e) => {
       wait.querySelector("#tn").onclick = () => { $("tq").value = text; $("ta").value = ""; document.querySelector('[data-t=teach]').click(); $("ta").focus(); };
     } else {
       let html = esc(r.reply);
-      if (r.source === "helper") { html = html.replace(/\n/g, "<br>") + `<div class="meta">chat helper${r.notes ? " + your notes" : " · not from your notes"}, may be wrong</div>`;
+      if (r.source === "helper") { html = html.replace(/\n/g, "<br>") + `<div class="meta">${r.notes ? "written with your notes" : "not from your notes"}, may be wrong</div>`;
         if (r.check && r.check.length) html += `<div class="meta">Check before sending. You didn't mention: ${esc(r.check.join(", "))}</div>`; }
       else if (r.source === "reading") html += `<div class="meta">found in your notes by meaning</div>`;
       else if (r.source === "several") html = html.replace(/\n/g, "<br>") + `<div class="meta"></div>`;
@@ -288,23 +291,29 @@ $("compose").onsubmit = async (e) => {
 };
 
 // ---- the chat helper: a model downloaded once, on request
-let helperReady = false, helperPoll = null;
+let helperReady = false, canSee = false, helperPoll = null;
+const LONG_SIDE = 1024;  // pixels: enough for a receipt, and a bigger photo takes much longer
 const mb = (n) => Math.round(n / 1e6) + " MB";
 function showHelper(h) {
-  helperReady = h.ready && h.on;
+  helperReady = h.ready && h.on; canSee = h.sees; $("mic").hidden = !h.hears || !navigator.mediaDevices || !window.MediaRecorder;
   $("hName").textContent = h.models.join(" · ");
   $("hBarBox").hidden = !h.downloading; $("hBar").style.width = 100 * h.done / h.size + "%";
   $("hOnRow").hidden = !h.ready; $("hOn").checked = h.on;
   $("hState").className = "note" + (h.error ? " err" : "");
   $("hState").textContent = h.error || h.why_not || (h.downloading ? (h.done >= h.size ? "Checking the file…" : `Downloading: ${mb(h.done)} of ${mb(h.size)}. Keep the app open.`)
-    : h.ready ? `Ready. It uses ${mb(h.size)} of storage.` : "Downloads once. Use Wi-Fi. A bigger one writes better and knows more, but is slower.");
+    : h.ready ? `Ready. It uses ${mb(h.size)} of storage.${h.speed ? ` It writes about ${h.speed} words a second here.` : ""}` : "Downloads once. Use Wi-Fi. A bigger one writes better and knows more, but is slower.");
   const b = $("hBtn"); b.hidden = !h.downloading && !h.ready;
-  b.textContent = h.downloading ? "Cancel" : "Remove the chat helper and its models";
+  b.textContent = h.downloading ? "Cancel" : "Remove all models";
   b.dataset.do = h.downloading ? "cancel" : "delete";
   const box = $("hChoices"); box.hidden = !h.able || h.downloading; box.innerHTML = "";
   if (!box.hidden) for (const c of h.choices) {
-    const o = document.createElement("button"); o.className = "secondary"; o.textContent = `${h.ready ? "Switch to: " : ""}${c.title} (${mb(c.size)})`;
+    const o = document.createElement("button"); o.className = "secondary"; o.textContent = `${h.ready ? "Switch to: " : ""}${c.title} (${mb(c.size)}${c.speed ? `, about ${c.speed} words a second` : ""})`;
     o.onclick = () => helper("download", c.key).catch((e) => { $("hState").textContent = e.message; }); box.appendChild(o);
+  }
+  const more = $("hExtras"); more.hidden = !h.able || h.downloading || !h.extras.length; more.innerHTML = "";
+  if (!more.hidden) for (const c of h.extras) {
+    const o = document.createElement("button"); o.className = "secondary"; o.textContent = `${c.have ? "Remove" : "Add"} ${c.title} (${mb(c.size)})`;
+    o.onclick = () => helper(c.have ? "delete" : "download", c.key).catch((e) => { $("hState").textContent = e.message; }); more.appendChild(o);
   }
   if (h.downloading && !helperPoll) helperPoll = setInterval(() => helper().catch(() => {}), 1000);
   if (!h.downloading && helperPoll) { clearInterval(helperPoll); helperPoll = null; }
@@ -312,7 +321,7 @@ function showHelper(h) {
 async function helper(what, model) { showHelper(await api("/api/helper", what ? {do: what, model} : undefined)); }
 $("hBtn").onclick = async () => {
   const what = $("hBtn").dataset.do;
-  if (what === "delete" && !confirm("Remove the chat helper? Your notes stay. You can download it again.")) return;
+  if (what === "delete" && !confirm("Remove all of Opachi's models? Your notes stay. You can download them again.")) return;
   try { await helper(what); } catch (e) { $("hState").textContent = e.message; }
 };
 $("hOn").onchange = (e) => helper(e.target.checked ? "on" : "off").catch((x) => alert(x.message));
@@ -411,9 +420,75 @@ async function readInChat(name, learn) {  // says in the conversation what it le
 $("attach").onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = "";
   $("attachLabel").classList.add("busy");
-  for (const f of files) { add("me", "📎 " + esc(f.name)); await readInChat(f.name, () => learnFile(f)); }
+  for (const f of files) {
+    add("me", "📎 " + esc(f.name));
+    if (f.type.startsWith("image/") || PHOTO.test(f.name)) await readPhoto(f.name, f); else await readInChat(f.name, () => learnFile(f));
+  }
   $("attachLabel").classList.remove("busy");
 };
+// ---- photos: their text is read on this device, shown to you, and learned only if you say so
+const PHOTO = /\.(jpe?g|png|webp|heic|gif|bmp)$/i;
+const pack = async (blob) => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+async function readPhoto(name, blob) {
+  if (!canSee) { add("ai", "<span class='err'>To read photos, add “Photos” in Brain &gt; Opachi's models first.</span>"); return; }
+  const card = add("ai", "Reading the photo. This can take a few minutes on a phone…");
+  try {
+    const url = URL.createObjectURL(blob), img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("I can't open that photo.")); img.src = url; });
+    const k = Math.min(1, LONG_SIDE / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const r = await api("/api/see", {base64: await pack(await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9)))});
+    if (!r.text) { card.textContent = "I found no text in that photo."; return; }
+    card.innerHTML = `<b>I read this in ${esc(name)}</b><textarea style="margin-top:8px;min-height:160px"></textarea><div class="meta">Correct it if needed, it can be misread. </div>`;
+    const box = card.querySelector("textarea"), meta = card.querySelector(".meta"); box.value = r.text;
+    const choice = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { meta.remove(); box.readOnly = true; fn(); }; meta.appendChild(b); };
+    choice("Learn it", () => readInChat(name, () => learnData({name, text: box.value, photo: true})));
+    choice("Not now", () => card.remove());
+  } catch (err) { card.innerHTML = "<span class='err'>" + esc(err.message) + "</span>"; }
+  log.scrollTop = log.scrollHeight;
+}
+
+const micSays = (t) => { $("mic").title = t; $("mic").setAttribute("aria-label", t); };
+// ---- the microphone: speech becomes text in the message box, for you to check and send
+let recorder = null;
+$("mic").onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: true}); }
+  catch (e) { say("I can't use the microphone. Allow it for Opachi in your settings."); return; }
+  const parts = [], hint = $("msg").placeholder;
+  recorder = new MediaRecorder(stream);
+  const limit = setTimeout(() => recorder && recorder.stop(), 60000);
+  recorder.ondataavailable = (e) => parts.push(e.data);
+  recorder.onstop = async () => {
+    clearTimeout(limit); stream.getTracks().forEach((t) => t.stop());
+    recorder = null; $("mic").classList.remove("on"); $("mic").classList.add("busy"); $("msg").placeholder = "Writing down what you said…"; micSays("Writing down");
+    try {
+      const r = await api("/api/hear", {base64: await pack(await toWav(new Blob(parts)))});
+      if (r.text) $("msg").value = ($("msg").value + " " + r.text).trim(); else say("I didn't hear any words.");
+    } catch (err) { say(err.message); }
+    $("mic").classList.remove("busy"); $("msg").placeholder = hint; micSays("Speak");
+  };
+  recorder.start(); $("mic").classList.add("on"); micSays("Stop listening"); $("msg").placeholder = "Listening… tap the microphone to stop";
+};
+async function toWav(blob) {  // one channel, 16,000 samples a second, as the model expects
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const sound = await ctx.decodeAudioData(await blob.arrayBuffer()).finally(() => ctx.close());
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(sound.duration * 16000)), 16000), from = off.createBufferSource();
+  from.buffer = sound; from.connect(off.destination); from.start();
+  const wave = (await off.startRendering()).getChannelData(0), v = new DataView(new ArrayBuffer(44 + wave.length * 2));
+  const word = (at, t) => [...t].forEach((x, i) => v.setUint8(at + i, x.charCodeAt(0)));
+  word(0, "RIFF"); v.setUint32(4, 36 + wave.length * 2, true); word(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, "data"); v.setUint32(40, wave.length * 2, true);
+  for (let i = 0; i < wave.length; i++) v.setInt16(44 + 2 * i, Math.max(-1, Math.min(1, wave[i])) * 32767, true);
+  return new Blob([v]);
+}
 // ---- "Share > Opachi" from another app. Nothing is learned until you say so here.
 function showShared() {
   let items = [];
@@ -429,7 +504,8 @@ function showShared() {
     const meta = card.querySelector(".meta");
     const choice = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { meta.remove(); fn(); }; meta.appendChild(b); };
     if (link) choice("Read the page", () => readInChat(name, () => learnData({url: link})));
-    choice(link ? "Learn the text" : "Learn it", () => readInChat(it.name || "the shared text", () => it.name
+    if (it.name && PHOTO.test(it.name)) choice("Read the photo", async () => readPhoto(it.name, await (await fetch("data:image/*;base64," + OpachiPhone.sharedFile(it.id))).blob()));
+    else choice(link ? "Learn the text" : "Learn it", () => readInChat(it.name || "the shared text", () => it.name
       ? learnData({name: it.name, base64: OpachiPhone.sharedFile(it.id)}) : learnData({name: "shared text", text: it.text})));
     choice("Not now", () => { if (it.id != null) OpachiPhone.dropShared(it.id); card.remove(); });
     log.scrollTop = log.scrollHeight;  // now that its buttons are there

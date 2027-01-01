@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .datasets import import_dataset
-from .documents import DocumentError
+from .documents import DocumentError, notes_from_photo
 from .helper import Helper, HelperError, Unsure, asks_fact, follows_up, known_subject, may_try, readable, related, split_question, wants_writing
 from .model import LearningModel
 from .updater import UpdateError, Updater, env
@@ -159,7 +159,7 @@ class AppState:
             return self._one(text)
         sources = {a["source"] for _, a in answers if a["reply"]}
         return {"reply": "\n".join(f"{i}. " + (a["reply"] or f"{p} " + (a.get("error") or "I don't know that yet."))
-                                   + (" (chat helper, may be wrong)" if a["source"] == "helper" else "") for i, (p, a) in enumerate(answers, 1)),
+                                   + (" (not from your notes, may be wrong)" if a["source"] == "helper" else "") for i, (p, a) in enumerate(answers, 1)),
                 "confidence": min(a["confidence"] for _, a in answers if a["reply"]) if sources != {"helper"} else 0.0,
                 "source": sources.pop() if len(sources) == 1 else "several",
                 "trace": [{**t, "text": f"({i}) {t['text']}"} for i, (_, a) in enumerate(answers, 1) for t in a["trace"]]}
@@ -206,11 +206,11 @@ class AppState:
             reply = self.helper.reply(text, [n["text"] for n in notes], follow_up, name)
         except Unsure:
             return {"reply": None, "confidence": 0.0, "source": None, "trace": [],
-                    "error": "I'm not sure. It isn't in your notes, and the chat helper gave a different answer each time I asked."}
+                    "error": "I'm not sure. It isn't in your notes, and I came up with a different answer each time I tried."}
         except HelperError as e:
             return {"reply": None, "confidence": 0.0, "source": None, "trace": [], "error": str(e)}
         self._helped = text
-        trace = [{"kind": "helper", "text": "Written by a small language model on this device. It can be wrong.", "source": "chat helper"}]
+        trace = [{"kind": "helper", "text": "Written by a small language model on this device. It can be wrong.", "source": "not your notes"}]
         trace += [{"kind": "note", "text": n["text"], "source": n["source"]} for n in notes]
         return {"reply": reply, "confidence": 0.0, "source": "helper", "trace": trace, "notes": len(notes),
                 "check": self.helper.doubts}
@@ -230,10 +230,10 @@ class AppState:
             return {"ok": False, "message": "That was several answers at once. Ask that question on its own, then rate it."}
         if self._helped is not None:  # only your own words are learned, never the helper's
             if good:
-                return {"ok": True, "message": "Thanks! I don't learn from the chat helper's replies, so this one isn't saved."}
+                return {"ok": True, "message": "Thanks! I only learn from you, not from what I made up, so this one isn't saved."}
             if better.strip():
                 return {**self.teach(self._helped, better.strip()), "message": "Thanks, I'll say that next time."}
-            return {"ok": True, "message": "Okay. The chat helper is a small model and is often wrong."}
+            return {"ok": True, "message": "Okay. What isn't from your notes is often wrong."}
         with self.lock:
             if m.last_reply is None:
                 return {"ok": False, "message": "Nothing to rate yet."}
@@ -540,7 +540,8 @@ def make_handler(state: AppState, token: str | None):
                         raise ValueError("That file didn't arrive properly.") from None
                     started = state.add_dataset(text("name") or "document", raw)
                 elif text("text"):
-                    started = state.add_dataset(text("name") or "pasted text", str(b["text"]))
+                    started = state.add_dataset((text("name") or "pasted text") + (".txt" if b.get("photo") else ""),
+                                                notes_from_photo(str(b["text"])) if b.get("photo") else str(b["text"]))
                 else:
                     raise ValueError("Choose a file, paste text, or give a link.")
                 return self._json({"started": started, "message": "" if started else "Another task is running."},
@@ -582,14 +583,25 @@ def make_handler(state: AppState, token: str | None):
                     elif what == "cancel":
                         state.helper.cancel()
                     elif what == "delete":
-                        state.helper.delete()
+                        state.helper.delete(text("model"))
                     elif what in ("on", "off"):
                         state.set_helper(what == "on")
                     else:
-                        raise ValueError("Say what to do with the chat helper.")
+                        raise ValueError("Say what to do with the models.")
                 except HelperError as e:
                     raise ValueError(str(e)) from None
                 return self._json(state.helper_state())
+            if route in ("/api/hear", "/api/see"):  # speech or a photo in, its words out; you decide what to do with them
+                try:
+                    raw = base64.b64decode(str(b.get("base64", "")), validate=True)
+                except (binascii.Error, ValueError):
+                    raise ValueError("That didn't arrive properly.") from None
+                if not raw.startswith(b"RIFF" if route == "/api/hear" else b"\xff\xd8"):
+                    raise ValueError("That isn't a recording." if route == "/api/hear" else "That isn't a photo I can read.")
+                try:
+                    return self._json({"text": state.helper.hear(raw) if route == "/api/hear" else state.helper.see(raw)})
+                except HelperError as e:
+                    raise ValueError(str(e)) from None
             if route == "/api/online":
                 state.set_online(bool(b.get("on")))
                 return self._json({"online": state.online})
