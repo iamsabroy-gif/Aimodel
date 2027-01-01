@@ -1,7 +1,24 @@
-# Opachi — a tiny AI that learns from you
+# Opachi: a personal assistant that runs on your own device
 
-A small AI model (Python 3.9+, only needs numpy) that starts knowing nothing and
-learns from **you**, from **your data**, and from **the internet**.
+Opachi answers from what you tell it and the files you give it, on your phone or computer. It is one system made of
+parts: its own code for notes, facts and logic, and small open models that write, listen and read photos.
+
+| Part | What it does | Made by |
+|---|---|---|
+| Opachi's own code (Python and numpy) | Learns your notes, answers from them, works things out, shows its evidence. Always asked first | this project |
+| Granite 4.0 1B, or a Qwen3 model | Writes messages, translates, chats, answers general facts | IBM, Alibaba |
+| MiniLM | Finds notes that say it in other words | Sentence Transformers |
+| Qwen3-ASR 0.6B | Turns speech into text | Alibaba |
+| Qwen3.5 2B | Reads the text in photos | Alibaba |
+
+The models are optional downloads, used as their makers published them; Opachi decides when each is asked and checks
+what comes back. See *Opachi's models* below.
+
+![How a message becomes an answer: Opachi's own code first, then notes with a similar meaning, then the writing model and its checks](docs/how-opachi-answers.png)
+
+**What it can't do:** make or edit pictures, describe a photo beyond the text in it, read video, remind you or set
+alarms, or copy notes between your devices (use a backup). It works offline once its models are downloaded; looking things
+up on Wikipedia is a switch.
 
 Opachi was called Aimodel until December 2026 (the name joins Opus and Sabyasachi). The GitHub address and a few
 file names (`aimodel_settings.json`, `.aimodel_version`) keep the old name, and `python -m aimodel` still works.
@@ -15,6 +32,8 @@ A model is named **Opachi-generation-size**, as models usually are (SmolLM2-135M
 - **Size** is the writer's parameter count, worked out from the writer you load, so it changes as you train
   bigger ones: **0.2M** (`--size tiny`), **1M** (`small`), **3M** (`base`, the default), **6M** or **7M** (`large`), or about **7M** (`xl` with the Llama design).
 - Without a writer it is plain **Opachi** (answers worded by templates).
+
+These names are about the writer you can train yourself (*Your own transformer*), not the downloaded models.
 
 So the default Kaggle writer is **Opachi-1-3M**, and a Llama-design one **Opachi-2-3M**. The app's title,
 `/writer`, `/stats` and the training output show the name of the one in use.
@@ -94,7 +113,9 @@ python -m opachi.train_writer --data writer_data --size small --device mps
 - Your notes stay on the phone. Web lookups start **off**; switch them on in **Brain** if you want them.
 - **Brain > Save a backup** writes everything it knows to one file you choose, and **Restore** brings it back. Removing
   the app deletes its notes, so save a backup first. The file is not encrypted.
-- **Share > Opachi** in another app (WhatsApp, Gmail, Files) sends it text, a link, or a PDF, Word, text or CSV file.
+- **Brain > Opachi's models** adds writing, voice and photos, each with one tap. All of them need about 4 GB of storage.
+- **Brain > Use Opachi in other apps** lets apps on the phone ask it (see *Opachi's models*). Off at first.
+- **Share > Opachi** in another app (WhatsApp, Gmail, Files) sends it text, a link, a photo, or a PDF, Word, text or CSV file.
   It shows what arrived and learns it only when you tap **Learn it**.
 - To update, install a newer app file over the old one; your notes stay. The app does not update itself from GitHub.
 
@@ -118,6 +139,55 @@ cd Aimodel && python run.py
 Run `termux-setup-storage` once to read your files, e.g.
 `/read /sdcard/Download/notes.txt`. Use `pkg install python-numpy`, not
 `pip install numpy` (pip tries to build numpy on the phone).
+
+## Opachi's models (optional downloads)
+
+**Opachi** is the whole system: its own code for notes, facts and logic, and a few small models it calls on for the rest.
+Its own part works without any download. Add the others in **Brain > Opachi's models**; each downloads once and then runs
+on the device, so your messages, voice, photos and notes are not sent anywhere.
+
+| For | Choice in the app | Model | Download | Device memory |
+|---|---|---|---|---|
+| Writing and talking (pick one) | **Recommended** | Granite 4.0 1B | 1.0 GB | 4 GB |
+| | Warmer writing | Qwen3 1.7B | 1.1 GB | 6 GB |
+| | Smaller | Qwen3 0.6B | 639 MB | 3 GB |
+| | Smartest, slow (best of these at Hindi and Bengali) | Qwen3 4B | 2.5 GB | 8 GB |
+| | Best, for computers | Qwen3 8B | 5.0 GB | 16 GB |
+| Finding notes by meaning | comes with any of them | MiniLM L6 | 25 MB | |
+| Voice | Add Voice | Qwen3-ASR 0.6B | 1.0 GB | 4 GB |
+| Photos | Add Photos | Qwen3.5 2B | 1.9 GB | 6 GB |
+
+- **Your notes come first.** The writing model is asked only when Opachi has no answer of its own, and never fills gaps
+  about something your notes name. What it writes is not learned.
+- **Found by meaning:** it may read an answer out of your notes, but only if the words and every number are in one note.
+  *Why?* shows that note. It can still miss the point of a question, so check what matters.
+- **General facts** are shown only when it gives the same answer three times. That catches many made-up answers, not all.
+- **Drafts** are checked against your notes, and names, numbers and dates you never mentioned are listed.
+- **Voice:** tap the microphone, speak (up to a minute), tap it again. The text appears in the message box for you to
+  check and send. English works best; Hindi is usable; Bengali is not supported.
+- **Photos:** choose or share a picture of a bill, receipt or screenshot. Opachi shows the text it read for you to correct,
+  and learns it only when you tap **Learn it**. It takes a minute or more on most devices.
+- It stays out of medical, legal and safety questions, and of questions about you.
+- Only one big model is in memory at a time, and it is let go after five minutes without use. After its first longer
+  reply, the app shows how fast each size would be on your device.
+
+On a computer (Mac, Linux, Windows) install [llama.cpp](https://github.com/ggml-org/llama.cpp), which includes
+`llama-server` (`brew install llama.cpp` on a Mac), then start the app as below. The Android app has it built in.
+Downloads are checked against fixed SHA-256 sums.
+
+**Use Opachi from other apps:** while it runs on your computer, apps that accept a custom OpenAI-style address can use all
+of it (notes, logic and models) as one model. Give them `http://127.0.0.1:8765/v1`, the model name `opachi`, and any text
+as the key. What you tell it there is remembered as in its own chat.
+
+On the phone, switch on **Brain > Use Opachi in other apps** and copy the address and key it shows. It is off at first, and
+a notification stays while it is on. Opachi also comes back after the phone restarts; some phones still close apps to save
+battery, so allow Opachi to run in the background in Android's battery settings. In MyHarness: **Settings > Accounts and keys > Model services > Opachi** (version 1.0.92 or later), paste the key, then pick *opachi* as the model.
+Only the newest message is read, and a picture comes back as the text in it. Opachi doesn't use the other app's tools.
+You can also mark text in most apps and choose **Opachi** in the menu, to learn it, translate it or write a reply.
+
+**Licences:** Granite (IBM), Qwen3, Qwen3.5 and Qwen3-ASR (Alibaba) and MiniLM (Sentence Transformers)
+are under Apache 2.0, and llama.cpp is under MIT. All of them allow commercial use if their notices stay with the app.
+Check the terms of any dataset you ship, too: Wikipedia text needs credit and the same licence.
 
 ## The mobile app
 
@@ -147,7 +217,9 @@ On Windows use `start.bat` / `start.bat --phone`. Or run it yourself:
   taught replies (up to 5,000 rows per file); other text is read as knowledge. Then run *Start training*,
   a *Study session*, a *Quiz*, or the standard scorecard.
 - **Teach** tab: teach one reply directly; browse the facts and replies it has learned.
-- **Brain** tab: statistics, web lookups on/off, forget replies, erase everything, the scorecard.
+- **Brain** tab: Opachi's models, other apps (on the phone), web lookups on/off, backup, forget, erase everything, the
+  scorecard, statistics and the version.
+- The line beside an answer shows where it came from: solid yellow for your notes, dashed for what a model wrote.
 
 It saves to `brain.json` (use `--brain` for another file), the same brain the terminal chat uses.
 The neural network's training happens on the device running the server, so the 3-million-parameter
@@ -217,7 +289,11 @@ When you type something, it:
    writes an answer in its own words.
 4. **Looks things up:** for a question it can't answer, it reads Wikipedia
    and tries again (if web lookups are on).
-5. **Asks you:** if it still doesn't know, you teach it.
+5. **Asks its models, if you added them:** first for an answer in notes that use other words, then for an answer of their
+   own, which is marked *not from your notes, may be wrong*. Requests to write or translate go straight to the writing model.
+6. **Asks you:** if it still doesn't know, you teach it.
+
+Most of what follows is about Opachi's own code, which works without any download.
 
 ### Managing what it remembers
 - **Save:** tell it a fact, or "Remember that my flight to Goa is on 12 January". It can't remind you or set alarms.
@@ -244,7 +320,7 @@ measurements use matching units and time periods. Missing or conflicting measure
 | "Explain how bees make honey", "Explain the waggle dance to a child", "Tell me about Olympus Mons" | **Explains:** a how/why question, or what it read about the topic, leading with what it is and does rather than its history. "To a child" or "simply" picks fewer, shorter sentences. |
 
 With web lookups on, a comparison or explanation of something it hasn't read looks each thing up on Wikipedia
-first; a summary is always of your own documents. It still can't write poems or stories, or translate.
+first; a summary is always of your own documents. Poems, stories and translations need a writing model.
 
 Each test set runs as one conversation. The original holdout `sample_data/everyday2` now serves as a regression
 set because its errors informed the comparison, summary and follow-up fixes. Run either set with
@@ -630,7 +706,7 @@ fix was training that swaps nearly every name for a made-up or different word, s
   keep their text, bullets become sentences, and a table row becomes a fact ("Emperor: Height 1.1 m, Weight 35 kg.").
 - **PDF** (`.pdf`): needs one extra package, `pip install pypdf` (pure Python, so it also works in Termux). Lines broken
   at the page margin are joined, hyphenated words are repaired, and headers, footers and page numbers that repeat on
-  most pages are dropped. A scanned PDF with no text layer can't be read (that needs OCR); password-protected and
+  most pages are dropped. A scanned PDF with no text layer can't be read (share its pages as photos instead); password-protected and
   damaged files give a clear message instead of an error.
 
 ## Checking it on real text
@@ -821,7 +897,7 @@ ai> To answer 'Is a cat a living thing?' I used:
 
 ## How it compares with small chat models
 
-Measured on 2026-12-31 on a 4-core cloud computer: the clean holdout `devset7` (five Wikipedia articles, 47
+This compares Opachi's **own code, without any downloaded model**, with small chat models. Measured on 2026-12-31 on a 4-core cloud computer: the clean holdout `devset7` (five Wikipedia articles, 47
 questions they answer and 10 they don't), with every article given to each model. The chat models were told to
 answer only from the articles and to say "I don't know" otherwise, and were graded by the same rule as Opachi.
 
@@ -842,14 +918,17 @@ and a visitor count.
 and hundreds of times faster.** Outside that it is behind. Given ten everyday requests, Opachi first did 2 (a
 lookup and a percentage). With the everyday requests above it does 4 offline (adding the summary and the
 comparison) and 6 with web lookups on (adding "the capital of Japan is Tokyo" and "Jupiter is about eleven times
-wider than the Earth"). It still can't write a poem or translate, and "Where was he born?" got "German-born" because
+wider than the Earth"). Its own code can't write a poem or translate, which is what the writing model is for, and "Where was he born?" got "German-born" because
 the article never names the town. SmolLM2 attempted all ten, fluently but often wrongly ("the capital of Japan is
 Kyoto", "15% of 80 is 15", Jupiter and Kilimanjaro "are both volcanoes in Africa").
 
 ## Limits (honestly)
 
-This is a *small* model that runs on a phone. Its explanations are built from
-facts and sentences it has read, combined with its own sentence patterns and
+Opachi is a *small* system that runs on a phone. The downloaded models can be wrong, above all about facts, and Granite is
+weak at Hindi and Bengali. Photos took about a minute each on a test computer, and voice is best in English. Nothing here has been
+measured on a real phone or Mac yet: the phone app is tested on simulated Android 11 and 15 phones.
+
+The rest is about Opachi's own code. Its explanations are built from facts and sentences it has read, combined with its own sentence patterns and
 reasoning steps. The transformer writer only rewords answers the reasoning has
 already found; it doesn't add knowledge or reasoning of its own. It does not invent new ideas or write long essays like a
 large language model (those have billions of parameters). Fact extraction

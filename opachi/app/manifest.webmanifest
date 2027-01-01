@@ -1,10 +1,10 @@
 {
   "name": "Opachi",
   "short_name": "Opachi",
-  "description": "Train a small AI with your datasets and chat with it.",
+  "description": "Your own assistant. It answers from your notes first.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f1115",
-  "theme_color": "#0f1115",
+  "background_color": "#10211b",
+  "theme_color": "#10211b",
   "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
 }

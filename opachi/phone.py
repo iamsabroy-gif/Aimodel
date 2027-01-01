@@ -17,6 +17,7 @@ from .updater import UpdateError
 BRAIN = "brain.json"
 KEPT = (BRAIN, "brain.neural.npz", "brain.writer.npz", "brain.eval.json", "writer.npz", "aimodel_settings.json")
 _running = None
+_engine = ""
 _lock = threading.Lock()
 
 
@@ -40,10 +41,12 @@ class AppUpdater:
         raise UpdateError("Install the new app file to update. Your notes stay.")
 
 
-def start(folder: str, version: str = "") -> str:
-    """Start the server (once) with its files in `folder`, and return the address to open."""
-    global _running
+def start(folder: str, version: str = "", engine: str = "") -> str:
+    """Start the server (once) with its files in `folder`, and return the address to open. `engine` is the program
+    inside the app that runs the chat helper."""
+    global _running, _engine
     with _lock:
+        _engine = engine or _engine
         if _running is None:
             os.makedirs(folder, exist_ok=True)
             token = secrets.token_urlsafe(24)
@@ -52,6 +55,13 @@ def start(folder: str, version: str = "") -> str:
             state.online = state._read_settings().get("online", False) is True  # private until you switch it on
             state.updater = AppUpdater(version)
             state.auto_update = False
+            state.helper.engine = _engine or state.helper.engine
+            state.apps_server = [None]
+            if state._read_settings().get("apps") is True:
+                try:
+                    state.set_apps(True)
+                except ValueError:
+                    pass  # the switch shows that it is off
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             _running = httpd, token
         httpd, token = _running
@@ -62,6 +72,10 @@ def stop() -> None:
     global _running
     with _lock:
         if _running is not None:
+            _running[0].state.helper.stop()
+            if _running[0].state.apps_server and _running[0].state.apps_server[0]:  # the switch itself stays as you set it
+                _running[0].state.apps_server[0].shutdown()
+                _running[0].state.apps_server[0].server_close()
             _running[0].shutdown()
             _running[0].server_close()
             _running = None

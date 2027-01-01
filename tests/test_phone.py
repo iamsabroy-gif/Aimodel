@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 import zipfile
@@ -47,6 +48,29 @@ class TestPhone(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as e:
             ask(self.address, "/api/state", key=False)
         self.assertEqual(e.exception.code, 401)
+
+    def test_other_apps_can_be_let_in(self):
+        self.say("My sister Priya lives in Delhi")
+        with mock.patch("opachi.server.APPS_PORT", 18765):
+            self.assertEqual(ask(self.address, "/api/apps")["on"], False)
+            a = ask(self.address, "/api/apps", {"on": True})
+            self.assertTrue(a["on"])
+
+            def call(path, key):
+                body = {"messages": [{"role": "user", "content": "Where does my sister live?"}]} if "chat" in path else None
+                return json.load(urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:18765" + path, body and json.dumps(body).encode(),
+                                                                               {"Authorization": "Bearer " + key}), timeout=30))
+            self.assertIn("Delhi", call("/v1/chat/completions", a["key"])["choices"][0]["message"]["content"])
+            for path, key, code in (("/v1/models", "wrong", 401), ("/api/state", a["key"], 404), ("/", a["key"], 404)):
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    call(path, key)
+                self.assertEqual(e.exception.code, code)
+            phone.stop()
+            self.address = phone.start(self.folder, "1.0")
+            self.assertEqual(ask(self.address, "/api/apps"), a)  # remembered, with the same key
+            ask(self.address, "/api/apps", {"on": False})
+            with self.assertRaises(urllib.error.URLError):
+                call("/v1/models", a["key"])
 
     def test_lookups_start_off_and_the_choice_is_remembered(self):
         self.assertFalse(ask(self.address, "/api/state")["online"])

@@ -14,6 +14,7 @@ import json
 import mimetypes
 import os
 import secrets
+import signal
 import socket
 import sys
 import threading
@@ -23,7 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .datasets import import_dataset
-from .documents import DocumentError
+from .documents import DocumentError, notes_from_photo
+from .helper import Helper, HelperError, Unsure, asks_fact, follows_up, known_subject, may_try, readable, related, split_question, wants_writing
 from .model import LearningModel
 from .updater import UpdateError, Updater, env
 
@@ -46,6 +48,9 @@ class Job:
         return dict(self.state)
 
 
+APPS_PORT = 8765
+
+
 class AppState:
     def __init__(self, brain: str, online: bool = True) -> None:
         self.brain = brain
@@ -61,6 +66,11 @@ class AppState:
         # the switch in the app is remembered; --offline starts without lookups whatever it says
         self.online = bool(settings.get("online", online)) and online
         self._last_check = 0.0
+        self.helper = Helper(os.path.join(os.path.dirname(os.path.abspath(brain)), "models"))
+        self.helper_on = settings.get("helper", True) is not False
+        self.apps_server: list | None = None  # [server or None] in the phone app
+        self._several = False  # the last message held more than one question
+        self._helped = None  # the question the helper answered last, until Opachi answers one itself
 
     def _load(self) -> None:
         self.model = LearningModel.load(self.brain)
@@ -143,8 +153,30 @@ class AppState:
 
     # -- chat
     def chat(self, text: str) -> dict:
+        """A reply; a message with several questions is answered one question at a time."""
+        parts = split_question(text) if not self.model._exact_memory(text) else [text]
+        self._several = len(parts) > 1
+        if not self._several:
+            return self._one(text)
+        answers = [(p, self._one(p)) for p in parts]
+        self._helped = None
+        if all(a["reply"] is None for _, a in answers):
+            return self._one(text)
+        sources = {a["source"] for _, a in answers if a["reply"]}
+        return {"reply": "\n".join(f"{i}. " + (a["reply"] or f"{p} " + (a.get("error") or "I don't know that yet."))
+                                   + (" (not from your notes, may be wrong)" if a["source"] == "helper" else "") for i, (p, a) in enumerate(answers, 1)),
+                "confidence": min(a["confidence"] for _, a in answers if a["reply"]) if sources != {"helper"} else 0.0,
+                "source": sources.pop() if len(sources) == 1 else "several",
+                "trace": [{**t, "text": f"({i}) {t['text']}"} for i, (_, a) in enumerate(answers, 1) for t in a["trace"]]}
+
+    def _one(self, text: str) -> dict:
         m = self.model
+        helper = self.helper if self.helper_on and self.helper.state()["ready"] else None
+        again = bool(helper and self._helped and follows_up(text))
+        if helper and (again or wants_writing(text)) and not m._exact_memory(text):
+            return self._help(text, again)
         with self.lock:
+            self._helped = None
             try:
                 reply, confidence = m.respond(text, use_web=self.online)
             except NET_ERRORS:
@@ -153,10 +185,88 @@ class AppState:
             trace = [{"kind": s["kind"], "text": s["text"], "source": s["source"]}
                      for s in m.last_trace if s.get("source") != "my reasoning" or s["kind"] == "inference"]
             self.save()
+        if reply is None and helper and readable(text):  # the words differ: look by meaning, and answer only from what is there
+            try:
+                found = helper.read(text, list(m.knowledge))
+            except HelperError:
+                found = None  # the search failed; the helper may still know
+            if found:
+                return {"reply": found[0], "confidence": 0.6, "source": "reading",
+                        "trace": [{"kind": "note", "text": n["text"], "source": n["source"]} for n in found[1]]}
+        if reply is None and helper and may_try(text):
+            return self._help(text)
         return {"reply": reply, "confidence": round(float(confidence or 0), 2), "source": source, "trace": trace}
+
+    def _help(self, text: str, follow_up: bool = False) -> dict:
+        """The chat helper's reply. It is not learned, and it says that it isn't from your notes."""
+        m = self.model
+        with self.lock:
+            about = None if follow_up or not asks_fact(text) else known_subject(text, m.knowledge)
+            if about:  # your notes come first: the helper may not fill their gaps with guesses
+                return {"reply": None, "confidence": 0.0, "source": None, "trace": [],
+                        "error": f"Your notes don't say. They do say: {about['text']}"}
+            notes = [] if follow_up else related(text, m.knowledge) if wants_writing(text) else []
+            name = m.user_name() or ""
+        try:
+            reply = self.helper.reply(text, [n["text"] for n in notes], follow_up, name)
+        except Unsure:
+            return {"reply": None, "confidence": 0.0, "source": None, "trace": [],
+                    "error": "I'm not sure. It isn't in your notes, and I came up with a different answer each time I tried."}
+        except HelperError as e:
+            return {"reply": None, "confidence": 0.0, "source": None, "trace": [], "error": str(e)}
+        self._helped = text
+        trace = [{"kind": "helper", "text": "Written by a small language model on this device. It can be wrong.", "source": "not your notes"}]
+        trace += [{"kind": "note", "text": n["text"], "source": n["source"]} for n in notes]
+        return {"reply": reply, "confidence": 0.0, "source": "helper", "trace": trace, "notes": len(notes),
+                "check": self.helper.doubts}
+
+    def set_helper(self, on: bool) -> None:
+        self.helper_on = bool(on)
+        self._write_setting("helper", self.helper_on)
+        if not on:
+            self.helper.stop()
+
+    # ---- letting other apps on this device talk to Opachi
+    def apps_state(self) -> dict:
+        """On a computer the app's own address serves them too; a phone has a switch for it, off at first."""
+        if self.apps_server is None:
+            return {"switch": False}
+        httpd = self.apps_server[0]
+        return {"switch": True, "on": httpd is not None, "address": f"http://127.0.0.1:{APPS_PORT}/v1", "model": "opachi",
+                "key": self._read_settings().get("apps_key", "") if httpd else ""}
+
+    def set_apps(self, on: bool) -> None:
+        if self.apps_server is None:
+            raise ValueError("That switch is only in the phone app.")
+        httpd = self.apps_server[0]
+        if on and httpd is None:
+            key = self._read_settings().get("apps_key") or secrets.token_urlsafe(18)
+            try:
+                httpd = ThreadingHTTPServer(("127.0.0.1", APPS_PORT), make_handler(self, key, True))
+            except OSError:
+                raise ValueError(f"Another app is using the address I need (port {APPS_PORT}). Close it and try again.") from None
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            self._write_setting("apps_key", key)
+            self.apps_server = [httpd]
+        elif not on and httpd is not None:
+            httpd.shutdown()
+            httpd.server_close()
+            self.apps_server = [None]
+        self._write_setting("apps", on)
+
+    def helper_state(self) -> dict:
+        return {**self.helper.state(), "on": self.helper_on}
 
     def rate(self, good: bool, better: str = "") -> dict:
         m = self.model
+        if self._several:
+            return {"ok": False, "message": "That was several answers at once. Ask that question on its own, then rate it."}
+        if self._helped is not None:  # only your own words are learned, never the helper's
+            if good:
+                return {"ok": True, "message": "Thanks! I only learn from you, not from what I made up, so this one isn't saved."}
+            if better.strip():
+                return {**self.teach(self._helped, better.strip()), "message": "Thanks, I'll say that next time."}
+            return {"ok": True, "message": "Okay. What isn't from your notes is often wrong."}
         with self.lock:
             if m.last_reply is None:
                 return {"ok": False, "message": "Nothing to rate yet."}
@@ -205,6 +315,8 @@ class AppState:
                 self.job.state.update(error=f"{type(e).__name__}: {e}")
             finally:
                 self.job.state["running"] = False
+                if self.helper_on:
+                    self.helper.index_soon([k["text"] for k in self.model.knowledge])
 
         threading.Thread(target=run, daemon=True).start()
         return True
@@ -275,6 +387,7 @@ class AppState:
                 n = self.model.forget_entries([e for e in self.model.knowledge + self.model.shelf
                                                if e["text"] == text and e["source"] == source])
             self.save()
+            self.helper.index_soon([k["text"] for k in self.model.knowledge])  # what it kept about them goes too
         return n
 
     def forget_taught(self, prompt: str, response: str) -> int:
@@ -294,6 +407,8 @@ class AppState:
                     os.remove(path)
             self._load()
             self.save()
+            self.helper.forget()
+            self._helped = None
             self.job.state.update(kind=None, result=None, error=None, message="")
 
     def forget(self, text: str) -> int:
@@ -315,7 +430,7 @@ class AppState:
         return self.start_job("evaluate", work)
 
 
-def make_handler(state: AppState, token: str | None):
+def make_handler(state: AppState, token: str | None, apps_only: bool = False):
     class Handler(BaseHTTPRequestHandler):
         server_version = "Opachi"
 
@@ -377,7 +492,9 @@ def make_handler(state: AppState, token: str | None):
         # -- routes
         def do_GET(self) -> None:
             path = urlparse(self.path)
-            if path.path.startswith("/api/"):
+            if apps_only and not path.path.startswith("/v1/"):
+                return self._json({"error": "not found"}, 404)
+            if path.path.startswith(("/api/", "/v1/")):
                 if problem := self._foreign():
                     return self._json({"error": problem}, 403)
                 if not self._authorized():
@@ -389,7 +506,7 @@ def make_handler(state: AppState, token: str | None):
             self._static(path.path)
 
         def do_POST(self) -> None:
-            if not self.path.startswith("/api/"):
+            if not self.path.startswith("/v1/" if apps_only else ("/api/", "/v1/")):
                 return self._json({"error": "not found"}, 404)
             if problem := self._foreign():
                 return self._json({"error": problem}, 403)
@@ -416,11 +533,18 @@ def make_handler(state: AppState, token: str | None):
             self._send(200, data, ctype, {"Cache-Control": "no-cache"})
 
         def _api_get(self, route: str, q: dict) -> None:
+            if route == "/v1/models":
+                return self._json({"object": "list", "data": [{"id": "opachi", "name": "Opachi", "object": "model", "owned_by": "you",
+                                                                "context_length": 4096, "description": "Your own assistant on this device. It answers from your notes first."}]})
             if route == "/api/state":
                 with state.lock:
                     return self._json(state.overview())
             if route == "/api/job":
                 return self._json(state.job.snapshot())
+            if route == "/api/helper":
+                return self._json(state.helper_state())
+            if route == "/api/apps":
+                return self._json(state.apps_state())
             if route == "/api/update":
                 mode = (q.get("check") or [""])[0]
                 return self._json(state.update_status(check=bool(mode), force=mode == "force"))
@@ -432,12 +556,46 @@ def make_handler(state: AppState, token: str | None):
                 return self._json({"memories": state.memories()})
             self._json({"error": "not found"}, 404)
 
+        def _completion(self, b: dict) -> None:
+            """The whole of Opachi as a model for other apps on this device, in the form OpenAI's API made common.
+
+            Opachi keeps the conversation and your notes itself, so only the newest message is read.
+            """
+            said = next((m.get("content") for m in reversed(b.get("messages") or []) if isinstance(m, dict) and m.get("role") == "user"), "")
+            photo = None
+            if isinstance(said, list):
+                photo = next((u for x in said if isinstance(x, dict) and x.get("type") == "image_url"
+                              for u in [str((x.get("image_url") or {}).get("url", ""))] if u.startswith("data:image/") and "," in u), None)
+                said = " ".join(str(x.get("text", "")) for x in said if isinstance(x, dict) and x.get("type") == "text")
+            if photo:  # its text is shown and not learned: you may want to correct it first
+                try:
+                    read = state.helper.see(base64.b64decode(photo.split(",", 1)[1]))
+                except (binascii.Error, HelperError) as e:
+                    raise ValueError(str(e)) from None
+                r = {"reply": "The text in the picture:\n\n" + (read or "I found none."), "source": "photo"}
+            elif not str(said or "").strip():
+                raise ValueError("Say something first.")
+            else:
+                r = state.chat(str(said).strip())
+            text = r["reply"] if r["reply"] is not None else r.get("error") or "I don't know how to reply to that yet."
+            if r["source"] == "helper":
+                text += "\n\n(Not from your notes, may be wrong.)"
+            head = {"id": "chatcmpl-" + secrets.token_hex(8), "created": int(time.time()), "model": "opachi"}
+            if not b.get("stream"):
+                return self._json({**head, "object": "chat.completion", "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                                   "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]})
+            parts = [{"delta": {"role": "assistant", "content": text}, "finish_reason": None}, {"delta": {}, "finish_reason": "stop"}]
+            lines = [json.dumps({**head, "object": "chat.completion.chunk", "choices": [{"index": 0, **x}]}) for x in parts] + ["[DONE]"]
+            self._send(200, "".join(f"data: {x}\n\n" for x in lines).encode(), "text/event-stream", {"Cache-Control": "no-store"})
+
         def _api_post(self, route: str, b: dict) -> None:
             text = lambda key: str(b.get(key, "")).strip()  # noqa: E731
             if route == "/api/chat":
                 if not text("text"):
                     raise ValueError("Say something first.")
                 return self._json(state.chat(text("text")))
+            if route == "/v1/chat/completions":
+                return self._completion(b)
             if route == "/api/rate":
                 return self._json(state.rate(bool(b.get("good")), text("better")))
             if route == "/api/teach":
@@ -456,7 +614,8 @@ def make_handler(state: AppState, token: str | None):
                         raise ValueError("That file didn't arrive properly.") from None
                     started = state.add_dataset(text("name") or "document", raw)
                 elif text("text"):
-                    started = state.add_dataset(text("name") or "pasted text", str(b["text"]))
+                    started = state.add_dataset((text("name") or "pasted text") + (".txt" if b.get("photo") else ""),
+                                                notes_from_photo(str(b["text"])) if b.get("photo") else str(b["text"]))
                 else:
                     raise ValueError("Choose a file, paste text, or give a link.")
                 return self._json({"started": started, "message": "" if started else "Another task is running."},
@@ -488,6 +647,38 @@ def make_handler(state: AppState, token: str | None):
                     raise ValueError("Confirm that everything should be erased.")
                 state.erase()
                 return self._json({"ok": True})
+            if route == "/api/helper":
+                what = text("do")
+                try:
+                    if what == "download":
+                        if not state.helper.state()["able"]:
+                            raise HelperError(state.helper.state()["why_not"])
+                        state.helper.download(text("model"))
+                    elif what == "cancel":
+                        state.helper.cancel()
+                    elif what == "delete":
+                        state.helper.delete(text("model"))
+                    elif what in ("on", "off"):
+                        state.set_helper(what == "on")
+                    else:
+                        raise ValueError("Say what to do with the models.")
+                except HelperError as e:
+                    raise ValueError(str(e)) from None
+                return self._json(state.helper_state())
+            if route in ("/api/hear", "/api/see"):  # speech or a photo in, its words out; you decide what to do with them
+                try:
+                    raw = base64.b64decode(str(b.get("base64", "")), validate=True)
+                except (binascii.Error, ValueError):
+                    raise ValueError("That didn't arrive properly.") from None
+                if not raw.startswith(b"RIFF" if route == "/api/hear" else b"\xff\xd8"):
+                    raise ValueError("That isn't a recording." if route == "/api/hear" else "That isn't a photo I can read.")
+                try:
+                    return self._json({"text": state.helper.hear(raw) if route == "/api/hear" else state.helper.see(raw)})
+                except HelperError as e:
+                    raise ValueError(str(e)) from None
+            if route == "/api/apps":
+                state.set_apps(b.get("on") is True)
+                return self._json(state.apps_state())
             if route == "/api/online":
                 state.set_online(bool(b.get("on")))
                 return self._json({"online": state.online})
@@ -554,6 +745,7 @@ def main(argv: list[str] | None = None) -> None:
 
     def restart() -> None:
         """Start the server again in this same process, with the same settings and the same access link."""
+        httpd.state.helper.stop()  # type: ignore[attr-defined]
         httpd.state.save()  # type: ignore[attr-defined]
         httpd.server_close()
         print("\nOpachi was updated: restarting...", flush=True)
@@ -568,12 +760,14 @@ def main(argv: list[str] | None = None) -> None:
     if not local:
         print("Anyone with that link can use and teach your model, so keep it to your own Wi-Fi.")
     print("Then use the browser menu: 'Add to Home screen' to install it. Ctrl+C stops it.")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # stopped by the system: still save, and stop the models too
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         stop.set()
+        httpd.state.helper.stop()  # type: ignore[attr-defined]
         httpd.state.save()  # type: ignore[attr-defined]
         httpd.server_close()
         print("\nSaved. Bye!")

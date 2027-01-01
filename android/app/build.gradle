@@ -20,8 +20,8 @@ android {
         applicationId "app.opachi"
         minSdk 24
         targetSdk 35
-        versionCode 6
-        versionName "1.5"
+        versionCode 8
+        versionName "1.7"
         // phones since about 2017, and the emulator; -Pabi=arm64-v8a makes a smaller file for phones only
         ndk { abiFilters(*(findProperty("abi") ?: "arm64-v8a,x86_64").split(",")) }
     }
@@ -45,6 +45,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+    // the chat helper's engine is a program, and Android can only run it if it is unpacked at install
+    packaging { jniLibs { useLegacyPackaging true } }
     lint { checkReleaseBuilds false }
 }
 

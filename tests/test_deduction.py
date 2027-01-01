@@ -144,6 +144,13 @@ class TestAdvice(unittest.TestCase):
         self.assertTrue(m.respond("Is it safe to mix ammonia with bleach?")[0].startswith("No."))
 
 
+class TestLead(unittest.TestCase):
+    def test_the_name_asked_about_comes_first(self):
+        m = told()
+        m.add_document("The capital of Belgium is Brussels. The capital of France is Paris. Shah Jahan built the Taj Mahal. My landlord is Mr Shah.", "notes")
+        self.assertTrue(ask(m, "What is the capital of France?").startswith("The capital of France is Paris"))
+
+
 class TestKinds(unittest.TestCase):
     """"Is India a fruit?" once got sentences about a war and about sugar."""
 

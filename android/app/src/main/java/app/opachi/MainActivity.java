@@ -1,9 +1,12 @@
 package app.opachi;
 
 import android.annotation.SuppressLint;
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
@@ -16,6 +19,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -46,18 +50,19 @@ import java.util.List;
 
 /** Shows Opachi's own pages, served by the Python model running inside this app (opachi/phone.py). */
 public class MainActivity extends Activity {
-    private static final int PICK_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3;
+    private static final int PICK_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3, MICROPHONE = 4;
 
     private FrameLayout frame;
     private WebView web;
     private TextView message;
     private ValueCallback<Uri[]> picked;
+    private PermissionRequest listening;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         frame = new FrameLayout(this);
-        frame.setBackgroundColor(Color.rgb(15, 17, 21));
+        frame.setBackgroundColor(Color.rgb(16, 33, 27));
         message = new TextView(this);
         message.setText("Starting Opachi…");
         message.setTextColor(Color.rgb(200, 205, 215));
@@ -79,7 +84,7 @@ public class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         setContentView(frame);
-        work(() -> open(phone().callAttr("start", folder(), version()).toString()));
+        work(() -> open(start(this)));
         // not again when Android rebuilds the screen or it is reopened from the recent apps
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             takeIn(getIntent());
@@ -100,7 +105,8 @@ public class MainActivity extends Activity {
     /** Copy what was shared while we may still read it, then let the page ask whether to learn it. */
     private void takeIn(Intent intent) {
         String action = intent.getAction();
-        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
+        boolean selected = Intent.ACTION_PROCESS_TEXT.equals(action);  // text marked in another app, then "Opachi" in its menu
+        if (!selected && !Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
         new Thread(() -> {
             List<Uri> files = new ArrayList<>();
             try {
@@ -113,7 +119,7 @@ public class MainActivity extends Activity {
             } catch (ClassCastException e) {
                 files.clear();
             }
-            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            CharSequence text = intent.getCharSequenceExtra(selected ? Intent.EXTRA_PROCESS_TEXT : Intent.EXTRA_TEXT);
             if (files.isEmpty() && text != null && text.toString().trim().length() > 0) {
                 offer("text", text.toString().trim(), -1, null);
             }
@@ -188,7 +194,7 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void makeWeb() {
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(15, 17, 21));
+        web.setBackgroundColor(Color.rgb(16, 33, 27));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -212,6 +218,22 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            /** The page's microphone button: only our own page, only sound, and only if you allow it. */
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                String[] wanted = request.getResources();
+                if (!"127.0.0.1".equals(request.getOrigin().getHost()) || wanted.length != 1
+                        || !PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(wanted[0])) {
+                    request.deny();
+                } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(wanted);
+                } else {
+                    if (listening != null) listening.deny();
+                    listening = request;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MICROPHONE);
+                }
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (picked != null) picked.onReceiveValue(null);
@@ -259,6 +281,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void dropShared(int id) {
             sharedCopy(id).delete();
+        }
+
+        /** Keep running while other apps may ask Opachi something. */
+        @JavascriptInterface
+        public void stayOn(boolean on) {
+            runOnUiThread(() -> StayOn.set(MainActivity.this, on));
         }
 
         @JavascriptInterface
@@ -309,6 +337,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (request != MICROPHONE || listening == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) listening.grant(listening.getResources());
+        else listening.deny();
+        listening = null;
+    }
+
     private static Uri[] files(int result, Intent data) {
         if (result != RESULT_OK || data == null) return null;
         if (data.getClipData() != null) {
@@ -331,16 +368,28 @@ public class MainActivity extends Activity {
 
     // ---- the Python side
     private PyObject phone() {
-        if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
-        return Python.getInstance().getModule("opachi.phone");
+        return phone(this);
     }
 
     private String folder() {
-        return new File(getFilesDir(), "brain").getPath();
+        return folder(this);
     }
 
-    private String version() throws Exception {
-        return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+    private static PyObject phone(Context in) {
+        if (!Python.isStarted()) Python.start(new AndroidPlatform(in.getApplicationContext()));
+        return Python.getInstance().getModule("opachi.phone");
+    }
+
+    private static String folder(Context in) {
+        return new File(in.getFilesDir(), "brain").getPath();
+    }
+
+    /** Starts Opachi, or finds the one already running, and says where its page is. Call it with ONE_AT_A_TIME held. */
+    static String start(Context in) throws Exception {
+        // the program that runs the models (android/build_helper.sh); Android lets an app run only what came inside it
+        String engine = new File(in.getApplicationInfo().nativeLibraryDir, "libllama-server.so").getPath();
+        String version = in.getPackageManager().getPackageInfo(in.getPackageName(), 0).versionName;
+        return phone(in).callAttr("start", folder(in), version, engine).toString();
     }
 
     private void open(String address) {
@@ -351,7 +400,7 @@ public class MainActivity extends Activity {
         void run() throws Exception;
     }
 
-    private static final Object ONE_AT_A_TIME = new Object();
+    static final Object ONE_AT_A_TIME = new Object();
 
     private void work(Task task) {
         new Thread(() -> {
