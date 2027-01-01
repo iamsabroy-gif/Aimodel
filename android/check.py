@@ -46,6 +46,11 @@ def wait(pattern, seconds=60, last=False):
         hits = [s for s in seen if any(re.search(pattern, part) for part in s[:3])]
         if hits:
             return hits[-1 if last else 0]
+        # A slow emulator's own box, over whichever app is open. One about Opachi still fails the check.
+        if any(s[0] == "System UI isn't responding" for s in seen):
+            for s in seen:
+                if s[0] == "Wait":
+                    adb("shell", "input", "tap", *map(str, s[3]))
         time.sleep(1)
     picture("failed")
     print(adb("logcat", "-d", "-s", "Opachi", "python.stderr", "AndroidRuntime", "chromium", check=False)[-4000:])
