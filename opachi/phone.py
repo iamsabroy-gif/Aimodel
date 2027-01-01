@@ -56,6 +56,12 @@ def start(folder: str, version: str = "", engine: str = "") -> str:
             state.updater = AppUpdater(version)
             state.auto_update = False
             state.helper.engine = _engine or state.helper.engine
+            state.apps_server = [None]
+            if state._read_settings().get("apps") is True:
+                try:
+                    state.set_apps(True)
+                except ValueError:
+                    pass  # the switch shows that it is off
             threading.Thread(target=httpd.serve_forever, daemon=True).start()
             _running = httpd, token
         httpd, token = _running
@@ -67,6 +73,9 @@ def stop() -> None:
     with _lock:
         if _running is not None:
             _running[0].state.helper.stop()
+            if _running[0].state.apps_server and _running[0].state.apps_server[0]:  # the switch itself stays as you set it
+                _running[0].state.apps_server[0].shutdown()
+                _running[0].state.apps_server[0].server_close()
             _running[0].shutdown()
             _running[0].server_close()
             _running = None

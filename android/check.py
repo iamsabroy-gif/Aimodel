@@ -2,7 +2,9 @@
 
 Install, chat, load a notes file, back up, close and reopen, break something, restore.
 """
+import json
 import os
+import urllib.request
 import re
 import subprocess
 import sys
@@ -71,6 +73,10 @@ def reach(pattern):
         time.sleep(1)
     picture("failed")
     raise SystemExit(f"FAILED: could not reach {pattern}")
+
+
+def reach_text(pattern):
+    reach(pattern)  # tapping plain text does nothing
 
 
 def choose(pattern):
@@ -149,9 +155,9 @@ say("When does the gym membership end?", r"30 June 2027")
 picture("2b-attached")
 
 tap("Brain$")
-wait("^app 1")
+reach_text("^app 1")
 picture("3-brain")
-tap("^Save a backup$")
+reach("^Save a backup$")
 tap("(?i)^save$", last=True)
 time.sleep(4)
 wait("^Save a backup$")
@@ -192,7 +198,7 @@ adb("shell", "am", "force-stop", "app.opachi")
 launch()
 say("My sister Priya lives in Pune", "Pune")
 tap("Brain$")
-tap("^Restore$")
+reach("^Restore$")
 tap("^OK$")
 choose(r"^opachi-backup\.zip$")
 time.sleep(4)
@@ -203,7 +209,7 @@ print("ok: closed, reopened and restored")
 
 # the chat helper: fetch the small model, then have it write something on the phone itself
 tap("Brain$")
-reach(r"^Smaller \(639 MB\)$")
+reach(r"^Get Smaller \(639 MB\)$")
 wait("^Ready. It uses 664 MB", 900)
 picture("5-helper-ready")
 tap("Chat$")
@@ -212,6 +218,42 @@ picture("6-helper")
 say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
 say("What is my blood group?", "^I don.t know how to reply to that yet")
 print("ok: the chat helper wrote on the phone, and my notes still answer first")
+# another app on the phone asks Opachi, with the key from the Brain tab
+tap("Brain$")
+reach("^Let other apps connect")
+time.sleep(3)
+if any(re.search("(?i)^allow$", s[0]) for s in screen()):  # the notification, on newer phones
+    tap("(?i)^allow$")
+reach_text("^http://127.0.0.1:8765/v1$")
+words = [s[0] for s in screen()]
+key = next(w for w in words if re.fullmatch(r"[\w-]{24}", w))
+adb("forward", "tcp:8765", "tcp:8765")
+ask = urllib.request.Request("http://127.0.0.1:8765/v1/chat/completions", b'{"messages": [{"role": "user", "content": "Where does my sister live?"}]}',
+                             {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+adb("shell", "input", "keyevent", "KEYCODE_HOME")  # Opachi is in the background now
+time.sleep(5)
+with urllib.request.urlopen(ask, timeout=60) as r:
+    got = json.load(r)["choices"][0]["message"]["content"]
+assert "Delhi" in got, got
+print("ok: another app got an answer while Opachi was in the background")
+adb("reboot")
+time.sleep(20)
+adb("wait-for-device")
+for _ in range(60):  # nobody opens Opachi after the restart
+    time.sleep(5)
+    try:
+        adb("forward", "tcp:8765", "tcp:8765")
+        with urllib.request.urlopen(ask, timeout=60) as r:
+            assert "Delhi" in json.load(r)["choices"][0]["message"]["content"]
+        break
+    except (OSError, RuntimeError, ValueError):
+        pass
+else:
+    print(adb("logcat", "-d", "-s", "Opachi", "python.stderr", "AndroidRuntime", "ActivityManager", check=False)[-4000:])
+    raise SystemExit("FAILED: Opachi did not come back after the phone restarted")
+print("ok: it came back by itself after the phone restarted")
+launch()
+
 # the microphone: fetch the voice model, allow listening once, and turn what it hears into text
 tap("Brain$")
 reach(r"^Add Voice")

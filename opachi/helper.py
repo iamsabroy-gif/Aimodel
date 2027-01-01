@@ -56,11 +56,12 @@ MODELS = {
                   "size": 804749536, "sha256": "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d", "memory": 3_500_000_000,
                   "second": {"url": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF/resolve/b98bf4381df3b400b929dcaff0dc83b6dafe221b/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
                              "size": 214392544, "sha256": "3b5e371a03e7d14bc1b5a66f38ff3c5eec3a99b3f96deb72b3814da9adafb16d"}},
-    "paddleocr-vl": {"role": "see", "title": "Photos: read bills and screenshots", "name": "PaddleOCR-VL 1.8", "by": "PaddlePaddle", "licence": "Apache 2.0", "ask": {}, "look": "OCR:",
-                     "url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF.gguf",
-                     "size": 935768736, "sha256": "01583c92c074f87c87b6b79f40097848fdc79c752eb312dd77dfed4af61414ac", "memory": 5_000_000_000,
-                     "second": {"url": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/PaddleOCR-VL-1.8-GGUF-mmproj.gguf",
-                                "size": 881770560, "sha256": "7562bdda11508e21e988791409a01b2e65a7e7dd97d8ecd5baec475ec76ab567"}},
+    "qwen3.5-2b": {"role": "see", "title": "Photos: read bills and screenshots", "name": "Qwen3.5 2B", "by": "the Qwen team at Alibaba", "licence": "Apache 2.0", "ask": _QWEN,
+                   "look": "Write out all the text in this picture exactly as printed, line by line. Add nothing.",
+                   "url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf",
+                   "size": 1280835840, "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "memory": 5_000_000_000,
+                   "second": {"url": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf",
+                              "size": 668227264, "sha256": "7035e9cb8d7c6a9681d07eef9a364783e86ea4cd73faab2eabb4f43a101830c7"}},
     "minilm": {"role": "find", "title": "", "name": "MiniLM L6", "by": "Sentence Transformers", "licence": "Apache 2.0", "ask": {},
                "url": "https://huggingface.co/second-state/All-MiniLM-L6-v2-Embedding-GGUF/resolve/544f204f2eaa2d71361ffc74d6df7170285b286a/all-MiniLM-L6-v2-Q8_0.gguf",
                "size": 25008064, "sha256": "263215c3cadd6e16740741a7624ab4cbb6c8e777688bd5331ecfbf5681c2f8ed", "memory": 0},
@@ -83,6 +84,7 @@ _WRITE = re.compile(rf"^\W*(?:(?:hi|hey|hello|ok|okay|please|opachi)\b\W*)*(?:(?
 _KEEP = re.compile(r"^\W*(?:please )?(?:write|note|jot) (?:this |that |it )?down\b", re.I)  # "write down that ...": a note
 _AGAIN = re.compile(r"^\W*(?:please )?(?:(?:can|could) you )?(?:make|turn|keep) (?:it|that|this) (?:\w+ ){0,4}\w+\W*$|^\W*(?:please )?(?:shorter|longer|simpler|funnier|again|another one|one more|"
                     r"more formal|less formal|try again|(?:translate|rewrite|rephrase) (?:it|that|this)\b.*)\W*$", re.I)
+_GREETING = re.compile(r"^\W*(?:dear|hi|hello|hey)\b[^\n,:!]{0,40}[,:]\W*$", re.I)
 _MINE = re.compile(r"\b(?:i|me|my|mine|we|us|our|ours|i'm|i've|i'll)\b", re.I)
 _ASKS = re.compile(r"\?\s*$|^\W*(?:who|what|when|where|which|why|how|is|are|was|were|do|does|did|can|could|should|may|must|will|would|has|have|had|whose)\b", re.I)
 _CARE = re.compile(r"\b(?:safe|safely|dangerous|poison\w*|toxic|dos(?:e|es|age)|tablets?|pills?|medicines?|medication|drugs?|paracetamol|ibuprofen|aspirin|antibiotics?|insulin|overdose|"
@@ -668,13 +670,13 @@ class Helper:
                         raise Unsure
                     said = tries[0]
                 else:
-                    said = self._stream(address, key, messages)
+                    said = self._whole(address, key, messages)
                     if _LETTER.search(text) and wants_writing(text) and not follow_up:  # check the draft against your notes
                         sources = [text, name, *notes]
                         self.doubts = unsupported(said, sources)
                         if self.doubts:
                             messages[0]["content"] += " Do not mention these, because the user did not: " + ", ".join(self.doubts) + "."
-                            second = self._stream(address, key, messages)
+                            second = self._whole(address, key, messages)
                             if len(unsupported(second, sources)) < len(self.doubts):
                                 said, self.doubts = second, unsupported(second, sources)
                     if name:
@@ -686,6 +688,17 @@ class Helper:
             raise HelperError("I couldn't come up with anything.")
         self.history = [{"role": "user", "content": text[:1000]}, {"role": "assistant", "content": said[:2000]}]
         return said
+
+    def _whole(self, address: str, key: str, messages: list[dict]) -> str:
+        """A reply that got further than "Dear Priya,". Small models now and then stop there."""
+        said = ""
+        for n in range(4):
+            said = self._stream(address, key, messages)
+            if not _GREETING.match(said):
+                return said
+            if n == 0:
+                messages = [{**messages[0], "content": messages[0]["content"] + " Write the whole message, not just the greeting."}, *messages[1:]]
+        raise HelperError("I only got as far as the greeting. Ask me again, and say what it should mention.")
 
     def _stream(self, address: str, key: str, messages: list[dict], most: int = LONGEST, heat: float = 0.5, show: bool = True, wait: int = 180) -> str:
         body = {"messages": messages, "stream": True, "max_tokens": most, "temperature": heat, "top_p": 0.95, "top_k": 40,

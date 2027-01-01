@@ -38,6 +38,7 @@ ENGINE = textwrap.dedent('''\
             elif "using only the notes" in b["messages"][0]["content"]:
                 said = said if "doctor for teeth" in said else ""
                 out = "Your dentist is Dr Mehta." if said else "NOT FOUND"
+            elif "Priya" in said: out = "Happy birthday, Priya!" if "whole message" in b["messages"][0]["content"] else "Dear Priya,"
             else: out = "Dear sister, see you on Monday!" if "message" in said else "Paris." if "France" in said else "Answer %%s." %% os.urandom(4).hex() if "Who is" in said else "ECHO " + b["messages"][0]["content"]
             self.send_response(200); self.end_headers()
             for part in (out[:5], out[5:]):
@@ -147,18 +148,21 @@ class TestWithEngine(unittest.TestCase):
     def test_hears_and_sees(self):
         h = self.state.helper
         self.assertRaises(HelperError, h.hear, b"RIFF")
-        for model in ("qwen3-asr", "paddleocr-vl"):
+        for model in ("qwen3-asr", "qwen3.5-2b"):
             self.assertFalse(h.has(model))
             for path, _ in h._files(model):
                 open(path, "w").close()
             self.assertTrue(h.has(model))
         self.assertEqual(h.hear(b"RIFF"), "My sister lives in Delhi.")
-        with mock.patch.dict(helper.MODELS["paddleocr-vl"], {"look": "good"}):
+        with mock.patch.dict(helper.MODELS["qwen3.5-2b"], {"look": "good"}):
             self.assertEqual(h.see(b"\xff\xd8"), "TOTAL 60\nCASH 60\nA 1")  # going round in circles is cut off
         self.assertRaises(HelperError, h.see, b"\xff\xd8")  # and nothing else means it couldn't read it
         self.assertEqual(list(h._runs), ["big"])  # one big model in memory at a time
         h.delete("qwen3-asr")
-        self.assertEqual((h.can("hear"), h.can("see"), h.ready), (None, "paddleocr-vl", True))
+        self.assertEqual((h.can("hear"), h.can("see"), h.ready), (None, "qwen3.5-2b", True))
+
+    def test_a_message_that_stops_at_the_greeting(self):
+        self.assertEqual(self.state.helper.reply("Write a birthday wish for Priya"), "Happy birthday, Priya!")
 
     def test_speed_is_remembered(self):
         h = self.state.helper

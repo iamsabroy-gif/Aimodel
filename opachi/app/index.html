@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1115">
+<meta name="theme-color" content="#172c25">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -11,18 +11,19 @@
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>Opachi</title>
 <style>
-:root{--bg:#0f1115;--panel:#181b22;--panel2:#20242d;--line:#2a2f3a;--text:#e8eaf0;--dim:#8d94a5;
---accent:#7c9cff;--accent-text:#0b1020;--good:#4cc38a;--bad:#ff6b6b;--warn:#f5b84b}
-@media (prefers-color-scheme: light){:root{--bg:#f5f6f9;--panel:#fff;--panel2:#eef0f5;--line:#dde0e8;
---text:#161922;--dim:#5d6578;--accent:#3d5bd9;--accent-text:#fff;--good:#1f9d63;--bad:#d64545;--warn:#b7791f}}
+:root{color-scheme:dark light;--bg:#10211b;--panel:#172c25;--panel2:#20392f;--line:#2f4b40;--text:#e7f0ea;--dim:#9db5a9;
+--accent:#86d6b5;--accent-text:#0c1f18;--mark:#f2cf4a;--good:#7bd88f;--bad:#ff8a7a;--warn:#f2cf4a}
+@media (prefers-color-scheme: light){:root{--bg:#eef4ef;--panel:#fff;--panel2:#e3ede6;--line:#c9d9ce;
+--text:#15261f;--dim:#52685d;--accent:#0f5c46;--accent-text:#fff;--mark:#f5d033;--good:#1b7a4b;--bad:#b93a2b;--warn:#8a6410}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
 display:flex;flex-direction:column;overscroll-behavior:none}
 header{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;
 border-bottom:1px solid var(--line);background:var(--panel)}
-header h1{font-size:18px;margin:0;flex:1}
-.pill{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:2px 10px}
+header h1{font-size:19px;font-weight:700;letter-spacing:-.01em;margin:0;flex:1;display:flex;align-items:center;gap:9px}
+header svg{width:26px;height:26px;flex:none;color:var(--accent)}
+.pill{font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:99px;padding:3px 10px}
 main{flex:1;min-height:0;position:relative}
 section{position:absolute;top:0;right:0;bottom:0;left:0;overflow-y:auto;padding:14px 16px 20px;display:none}
 section.on{display:block}
@@ -30,22 +31,34 @@ section#chat.on{display:flex;flex-direction:column;padding:0}
 nav{display:flex;border-top:1px solid var(--line);background:var(--panel);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;background:none;border:0;color:var(--dim);padding:9px 0 8px;font-size:12px;display:flex;
 flex-direction:column;align-items:center;gap:2px;min-height:52px}
-nav button span{font-size:20px;line-height:1}
-nav button.on{color:var(--accent)}
-#log{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:88%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
-.me{align-self:flex-end;background:var(--accent);color:var(--accent-text);border-bottom-right-radius:4px}
-.ai{align-self:flex-start;background:var(--panel2);border-bottom-left-radius:4px}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--accent);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#log{flex:1;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:18px}
+.msg{white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;max-width:84%;background:var(--accent);color:var(--accent-text);padding:9px 14px;border-radius:18px 18px 5px 18px}
+/* the line beside an answer says where it came from: a highlighter for your own notes, a pencil for what was made up */
+.ai{align-self:stretch;max-width:640px;padding:1px 0 1px 14px;border-left:4px solid var(--line)}
+.ai.noted{border-left-color:var(--mark)}
+.ai.made{border-left:3px dashed var(--dim);padding-left:15px}
+.from{display:block;font-size:13px;color:var(--dim);margin-top:5px}
 .meta{font-size:12px;color:var(--dim);margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.meta button{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:99px;
-padding:4px 10px;font-size:13px;min-height:30px}
+.meta button{background:none;border:1px solid var(--line);color:var(--text);border-radius:99px;padding:5px 12px;font:inherit;font-size:13px;min-height:34px}
 .trace{font-size:13px;color:var(--dim);margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
 .sys{align-self:center;color:var(--dim);font-size:13px;text-align:center;max-width:92%}
+#hello{margin:auto 0;display:flex;flex-direction:column;gap:6px}
+#hello h2{font-size:26px;line-height:1.2;letter-spacing:-.02em;margin:0;text-wrap:balance}
+#hello p{margin:4px 0 12px;color:var(--dim);max-width:34ch}
+#hello button{text-align:left;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font:inherit;min-height:48px}
 .attach{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:var(--dim);cursor:pointer}
 .attach:active,.attach:focus-visible{color:var(--accent)}
-#mic.on{color:#e5484d}
+#mic.on{color:var(--bad)}
 .attach.busy{opacity:.4;pointer-events:none}
-form.compose{align-items:center;display:flex;gap:8px;padding:10px 12px calc(10px);border-top:1px solid var(--line);background:var(--panel)}
+form.compose{align-items:center;display:flex;gap:2px;margin:0 12px 10px;padding:4px;border:1px solid var(--line);border-radius:26px;background:var(--panel)}
+form.compose:focus-within{border-color:var(--accent)}
+form.compose #msg{background:none;border:0;padding:10px 4px;min-width:0}
+form.compose #msg:focus-visible{outline:none}
+#send{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center}
 input,textarea,select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);
 border-radius:12px;padding:11px 13px;font:inherit;outline:none}
 input:focus,textarea:focus{border-color:var(--accent)}
@@ -56,7 +69,14 @@ button.secondary{background:var(--panel2);color:var(--text);border:1px solid var
 button:disabled{opacity:.5}
 [hidden]{display:none!important}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
-.card h2{font-size:15px;margin:0 0 4px}
+.card h2{font-size:17px;letter-spacing:-.01em;margin:0 0 4px}
+.pick{display:flex;flex-direction:column;margin-top:8px}
+.pick h3{font-size:14px;margin:14px 0 2px}
+.pick button{display:flex;gap:12px;align-items:center;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--text);font:inherit;padding:11px 0;min-height:56px}
+.pick button>span{flex:1;min-width:0}.pick b{display:block;font-weight:600}.pick small{display:block;color:var(--dim);font-size:13px}
+.pick i{flex:none;font-style:normal;font-size:14px;font-weight:600;color:var(--accent)}
+.key{display:block;user-select:all;overflow-wrap:anywhere;background:var(--panel2);border-radius:10px;padding:8px 10px;margin:4px 0 8px;color:var(--text);font-size:14px}
+input[type=checkbox]{accent-color:var(--accent);width:22px!important;height:22px;flex:none}
 .card p{color:var(--dim);font-size:14px;margin:0 0 10px}
 .row{display:flex;gap:8px;margin-top:8px}
 .row>*{flex:1}
@@ -80,20 +100,28 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:8
 .bar-update span{flex:1}
 .bar-update button{background:var(--accent-text);color:var(--accent);border:0;border-radius:99px;padding:6px 14px;font:inherit;font-weight:600;min-height:32px}
 .bar-update button:disabled{opacity:.6}
+@media (min-width:760px){section:not(#chat){padding-inline:calc(50% - 320px)}#log{padding-inline:calc(50% - 320px)}form.compose{width:640px;margin-inline:auto}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
 </style>
 </head>
 <body>
-<header><h1 id="title">Opachi</h1><span class="pill" id="pill">connecting…</span></header>
+<header><h1><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 12 4l8 16M7.4 14.5h9.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="title">Opachi</span></h1><span class="pill" id="pill">connecting…</span></header>
 <div class="bar-update" id="updateBar"><span id="updateMsg"></span><button id="updateBtn">Update now</button></div>
 <main>
   <section id="chat" class="on">
-    <div id="log"><div class="sys">Say hello, ask a question, or tell me a fact like “My sister lives in Delhi”.<br>To give me your notes, tap the paper clip and choose a file.</div></div>
+    <div id="log"><div id="hello">
+      <h2>Tell me something worth remembering</h2>
+      <p>I answer from your notes first, and mark what isn't from them.</p>
+      <button type="button" data-say="My sister Priya lives in Delhi">My sister Priya lives in Delhi</button>
+      <button type="button" data-say="What do you know about me?">What do you know about me?</button>
+      <button type="button" data-open="attach">Give me a file or photo to read</button>
+    </div></div>
     <form class="compose" id="compose">
       <label class="attach" id="attachLabel" role="button" tabindex="0" aria-label="Attach a file" title="Attach a file"><input type="file" id="attach" accept="image/*,.txt,.md,.markdown,.pdf,.docx,.csv,.tsv,.json,.jsonl,.ndjson,text/*,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg></label>
       <input id="msg" placeholder="Message Opachi" autocomplete="off" enterkeyhint="send">
       <button type="button" class="attach" id="mic" aria-label="Speak" title="Speak" hidden style="background:none;border:0;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <button class="primary" id="send" style="flex:none">Send</button>
+      <button class="primary" id="send" style="flex:none" aria-label="Send"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
     </form>
   </section>
 
@@ -149,32 +177,31 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
   </section>
 
   <section id="brain">
-    <div class="card">
-      <h2>App version</h2>
-      <dl><dt>This copy</dt><dd id="verNow">…</dd><dt id="verLatestT">On GitHub</dt><dd id="verLatest">…</dd></dl>
-      <ul class="changes" id="verChanges"></ul>
-      <label class="sw" id="autoRow">Update automatically<input type="checkbox" id="autoUpdate" style="width:auto"></label>
-      <div class="note" id="autoNote">When new code is pushed to GitHub, this copy brings it in and restarts by itself (not while a task is running).</div>
-      <div class="row" id="updateRow"><button class="secondary" id="checkBtn">Check for updates</button><button class="primary" id="updateBtn2" disabled>Update now</button></div>
-      <div class="note" id="verNote"></div>
-    </div>
+
     <div class="card">
       <h2>Opachi's models</h2>
-      <div class="note">Opachi answers from your notes first. These models add the rest: writing messages and ideas, translating, small talk, finding notes that use other words than your question, and turning speech and photos into text. They run on this device, so nothing you type, say or show is sent anywhere. Replies that aren't from your notes are marked, because they can be wrong.</div>
+      <div class="note">Downloads for writing, chatting, translating, voice and photos. They run on this device, so nothing is sent anywhere. Your notes still come first, and replies that aren't from them are marked.</div>
       <div class="bar" id="hBarBox" hidden><i id="hBar"></i></div>
       <div class="note" id="hState"></div>
       <div class="note" id="hName"></div>
       <label class="sw" id="hOnRow" hidden>Use these models<input type="checkbox" id="hOn" style="width:auto"></label>
-      <div class="row" style="flex-direction:column" id="hChoices"></div>
-      <div class="row" style="flex-direction:column" id="hExtras"></div>
+      <div class="pick" id="hChoices"></div>
+      <div class="pick" id="hExtras"></div>
       <div class="row"><button class="secondary" id="hBtn" hidden></button></div>
+    </div>
+    <div class="card" id="appsCard" hidden>
+      <h2>Use Opachi in other apps</h2>
+      <div class="note">Apps on this phone that accept your own model server can use all of Opachi, with your notes. Only give the key to apps you trust: with it they can read and teach what Opachi knows.</div>
+      <label class="sw">Let other apps connect<input type="checkbox" id="appsOn"></label>
+      <div id="appsHow" hidden><div class="note">Address</div><code class="key" id="appsAddress"></code><div class="note">Key</div><code class="key" id="appsKey"></code><div class="note">Model: opachi. A notification stays while this is on, so Android keeps Opachi running.</div></div>
+      <div class="note err" id="appsOut"></div>
     </div>
     <div class="card" id="backupCard" hidden>
       <h2>Backup</h2>
       <div class="note">Your notes are only on this phone. Removing the app deletes them, so save a copy now and then. The copy is not encrypted.</div>
       <div class="row"><button class="secondary" id="backupBtn">Save a backup</button><button class="secondary" id="restoreBtn">Restore</button></div>
     </div>
-    <div class="card"><h2>Brain</h2><dl id="stats"></dl></div>
+
     <div class="card">
       <h2>Settings</h2>
       <label class="sw">Look things up on the web<input type="checkbox" id="online" style="width:auto"></label>
@@ -191,14 +218,24 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
       <div class="row"><button class="secondary err" id="eraseBtn">Erase everything</button></div>
       <div class="note" id="eraseOut"></div>
     </div>
+    <div class="card"><h2>What's inside</h2><dl id="stats"></dl></div>
+    <div class="card">
+      <h2>App version</h2>
+      <dl><dt>This copy</dt><dd id="verNow">…</dd><dt id="verLatestT">On GitHub</dt><dd id="verLatest">…</dd></dl>
+      <ul class="changes" id="verChanges"></ul>
+      <label class="sw" id="autoRow">Update automatically<input type="checkbox" id="autoUpdate" style="width:auto"></label>
+      <div class="note" id="autoNote">When new code is pushed to GitHub, this copy brings it in and restarts by itself (not while a task is running).</div>
+      <div class="row" id="updateRow"><button class="secondary" id="checkBtn">Check for updates</button><button class="primary" id="updateBtn2" disabled>Update now</button></div>
+      <div class="note" id="verNote"></div>
+    </div>
     <pre id="report" hidden></pre>
   </section>
 </main>
 <nav id="tabs">
-  <button data-t="chat" class="on"><span>💬</span>Chat</button>
-  <button data-t="train"><span>📚</span>Train</button>
-  <button data-t="teach"><span>🎓</span>Teach</button>
-  <button data-t="brain"><span>🧠</span>Brain</button>
+  <button data-t="chat" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat</button>
+  <button data-t="train"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM10 4h5v16h-5zM15.5 5l4-1 3 15-4 1z"/></svg>Train</button>
+  <button data-t="teach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"/></svg>Teach</button>
+  <button data-t="brain"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>Brain</button>
 </nav>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -248,6 +285,7 @@ function say(text) { const d = document.createElement("div"); d.className = "sys
 $("compose").onsubmit = async (e) => {
   e.preventDefault();
   const text = $("msg").value.trim(); if (!text) return;
+  if ($("hello")) $("hello").remove();
   $("msg").value = ""; add("me", esc(text));
   const wait = add("ai", "…"); $("send").disabled = true;
   const peek = setInterval(async () => {  // the chat helper writes slowly: show what there is so far
@@ -264,12 +302,14 @@ $("compose").onsubmit = async (e) => {
       wait.querySelector("#tn").onclick = () => { $("tq").value = text; $("ta").value = ""; document.querySelector('[data-t=teach]').click(); $("ta").focus(); };
     } else {
       let html = esc(r.reply);
-      if (r.source === "helper") { html = html.replace(/\n/g, "<br>") + `<div class="meta">${r.notes ? "written with your notes" : "not from your notes"}, may be wrong</div>`;
-        if (r.check && r.check.length) html += `<div class="meta">Check before sending. You didn't mention: ${esc(r.check.join(", "))}</div>`; }
-      else if (r.source === "reading") html += `<div class="meta">found in your notes by meaning</div>`;
+      if (r.source === "helper") { html = html.replace(/\n/g, "<br>") + `<span class="from">${r.notes ? "written with your notes" : "not from your notes"}, may be wrong</span>`;
+        if (r.check && r.check.length) html += `<span class="from">Check before sending. You didn't mention: ${esc(r.check.join(", "))}</span>`;
+        html += '<div class="meta"></div>'; }
+      else if (r.source === "reading") html += `<span class="from">found in your notes by meaning</span><div class="meta"></div>`;
       else if (r.source === "several") html = html.replace(/\n/g, "<br>") + `<div class="meta"></div>`;
-      else if (r.source !== "smalltalk" && r.source !== "noted" && r.source !== "calculation" && r.source !== "notebook" && r.source !== "clock") html += `<div class="meta">confidence ${r.confidence}</div>`;
+      else if (r.source !== "smalltalk" && r.source !== "noted" && r.source !== "calculation" && r.source !== "notebook" && r.source !== "clock") html += `<span class="from">${r.source === "knowledge" || r.source === "reasoning" ? "from what you gave me" : "from what I learned"}${r.confidence < 0.5 ? ", but I'm not sure" : ""}</span><div class="meta"></div>`;
       else html += `<div class="meta"></div>`;
+      wait.classList.add(r.source === "helper" ? "made" : ["smalltalk", "calculation", "clock", "several"].includes(r.source) ? "plain" : "noted");
       wait.innerHTML = html;
       const meta = wait.querySelector(".meta");
       const mk = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = fn; meta.appendChild(b); return b; };
@@ -296,7 +336,7 @@ const LONG_SIDE = 1024;  // pixels: enough for a receipt, and a bigger photo tak
 const mb = (n) => Math.round(n / 1e6) + " MB";
 function showHelper(h) {
   helperReady = h.ready && h.on; canSee = h.sees; $("mic").hidden = !h.hears || !navigator.mediaDevices || !window.MediaRecorder;
-  $("hName").textContent = h.models.join(" · ");
+  $("hName").textContent = h.models.join(", ");
   $("hBarBox").hidden = !h.downloading; $("hBar").style.width = 100 * h.done / h.size + "%";
   $("hOnRow").hidden = !h.ready; $("hOn").checked = h.on;
   $("hState").className = "note" + (h.error ? " err" : "");
@@ -305,16 +345,17 @@ function showHelper(h) {
   const b = $("hBtn"); b.hidden = !h.downloading && !h.ready;
   b.textContent = h.downloading ? "Cancel" : "Remove all models";
   b.dataset.do = h.downloading ? "cancel" : "delete";
-  const box = $("hChoices"); box.hidden = !h.able || h.downloading; box.innerHTML = "";
-  if (!box.hidden) for (const c of h.choices) {
-    const o = document.createElement("button"); o.className = "secondary"; o.textContent = `${h.ready ? "Switch to: " : ""}${c.title} (${mb(c.size)}${c.speed ? `, about ${c.speed} words a second` : ""})`;
-    o.onclick = () => helper("download", c.key).catch((e) => { $("hState").textContent = e.message; }); box.appendChild(o);
-  }
-  const more = $("hExtras"); more.hidden = !h.able || h.downloading || !h.extras.length; more.innerHTML = "";
-  if (!more.hidden) for (const c of h.extras) {
-    const o = document.createElement("button"); o.className = "secondary"; o.textContent = `${c.have ? "Remove" : "Add"} ${c.title} (${mb(c.size)})`;
-    o.onclick = () => helper(c.have ? "delete" : "download", c.key).catch((e) => { $("hState").textContent = e.message; }); more.appendChild(o);
-  }
+  const rows = (box, list, title, shown) => {
+    box.hidden = !shown || !list.length; box.innerHTML = box.hidden ? "" : `<h3>${title}</h3>`;
+    if (!box.hidden) for (const c of list) {
+      const verb = c.have ? "Remove" : h.ready && list === h.choices ? "Switch" : list === h.choices ? "Get" : "Add", o = document.createElement("button");
+      o.innerHTML = `<span><b>${esc(c.title)}</b><small>${esc(c.name)}, ${mb(c.size)}${c.speed ? `, about ${c.speed} words a second here` : ""}</small></span><i>${verb}</i>`;
+      o.setAttribute("aria-label", `${verb} ${c.title} (${mb(c.size)})`);
+      o.onclick = () => helper(c.have ? "delete" : "download", c.key).catch((e) => { $("hState").textContent = e.message; }); box.appendChild(o);
+    }
+  };
+  rows($("hChoices"), h.choices, h.ready ? "Use another writing model" : "Choose a writing model", h.able && !h.downloading);
+  rows($("hExtras"), h.extras, "Voice and photos", h.able && !h.downloading);
   if (h.downloading && !helperPoll) helperPoll = setInterval(() => helper().catch(() => {}), 1000);
   if (!h.downloading && helperPoll) { clearInterval(helperPoll); helperPoll = null; }
 }
@@ -326,6 +367,23 @@ $("hBtn").onclick = async () => {
 };
 $("hOn").onchange = (e) => helper(e.target.checked ? "on" : "off").catch((x) => alert(x.message));
 helper().catch(() => {});
+
+// ---- other apps on this phone
+function showApps(a) {
+  $("appsCard").hidden = !a.switch; if (!a.switch) return;
+  $("appsOn").checked = a.on; $("appsHow").hidden = !a.on; $("appsAddress").textContent = a.address; $("appsKey").textContent = a.key;
+  if (window.OpachiPhone && OpachiPhone.stayOn) OpachiPhone.stayOn(a.on);
+}
+$("appsOn").onchange = async (e) => {
+  $("appsOut").textContent = "";
+  try { showApps(await api("/api/apps", {on: e.target.checked})); } catch (x) { e.target.checked = false; $("appsOut").textContent = x.message; }
+};
+api("/api/apps").then(showApps).catch(() => {});
+$("log").addEventListener("click", (e) => {
+  const b = e.target.closest("#hello button"); if (!b) return;
+  if (b.dataset.open) { $("attach").click(); return; }
+  $("msg").value = b.dataset.say; $("msg").focus();
+});
 
 // ---- jobs (dataset import, training, study, evaluation)
 let polling = null;
@@ -496,6 +554,7 @@ function showShared() {
   if (!items.length) return;
   document.querySelector("[data-t=chat]").click();
   if (document.activeElement) document.activeElement.blur();  // or the keyboard comes back over the buttons
+  if ($("hello")) $("hello").remove();
   for (const it of items) {
     if (it.error) { add("ai", "<span class='err'>" + esc(it.error) + "</span>"); continue; }
     const link = it.text && it.text.length < 300 && (it.text.match(/https?:\/\/\S+/) || [])[0];
@@ -507,6 +566,11 @@ function showShared() {
     if (it.name && PHOTO.test(it.name)) choice("Read the photo", async () => readPhoto(it.name, await (await fetch("data:image/*;base64," + OpachiPhone.sharedFile(it.id))).blob()));
     else choice(link ? "Learn the text" : "Learn it", () => readInChat(it.name || "the shared text", () => it.name
       ? learnData({name: it.name, base64: OpachiPhone.sharedFile(it.id)}) : learnData({name: "shared text", text: it.text})));
+    if (it.text && !link) {
+      const ask = (say) => { card.remove(); $("msg").value = say + it.text.replace(/\s+/g, " "); $("compose").requestSubmit(); };
+      if (helperReady) { choice("Write a reply", () => ask("Write a short reply to this message: ")); choice("Translate to English", () => ask("Translate to English: ")); }
+      choice("Ask about it", () => { card.remove(); $("msg").value = it.text.replace(/\s+/g, " "); $("msg").focus(); });
+    }
     choice("Not now", () => { if (it.id != null) OpachiPhone.dropShared(it.id); card.remove(); });
     log.scrollTop = log.scrollHeight;  // now that its buttons are there
   }
@@ -580,7 +644,7 @@ async function refresh() {
     const s = await api("/api/state");
     if (!loadedCommit) loadedCommit = s.version.commit;
     if (s.model) { $("title").textContent = s.model; document.title = s.model; }
-    $("pill").textContent = s.name ? "hi, " + s.name : "online"; $("pill").className = "pill";
+    $("pill").textContent = s.name ? "hi, " + s.name : "ready"; $("pill").className = "pill";
     $("stats").innerHTML = Object.entries(s.stats).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
     $("online").checked = s.online; $("writer").checked = s.writer;
     $("vecOn").checked = s.vectors > 0;

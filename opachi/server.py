@@ -48,6 +48,9 @@ class Job:
         return dict(self.state)
 
 
+APPS_PORT = 8765
+
+
 class AppState:
     def __init__(self, brain: str, online: bool = True) -> None:
         self.brain = brain
@@ -65,6 +68,7 @@ class AppState:
         self._last_check = 0.0
         self.helper = Helper(os.path.join(os.path.dirname(os.path.abspath(brain)), "models"))
         self.helper_on = settings.get("helper", True) is not False
+        self.apps_server: list | None = None  # [server or None] in the phone app
         self._several = False  # the last message held more than one question
         self._helped = None  # the question the helper answered last, until Opachi answers one itself
 
@@ -221,6 +225,34 @@ class AppState:
         self._write_setting("helper", self.helper_on)
         if not on:
             self.helper.stop()
+
+    # ---- letting other apps on this device talk to Opachi
+    def apps_state(self) -> dict:
+        """On a computer the app's own address serves them too; a phone has a switch for it, off at first."""
+        if self.apps_server is None:
+            return {"switch": False}
+        httpd = self.apps_server[0]
+        return {"switch": True, "on": httpd is not None, "address": f"http://127.0.0.1:{APPS_PORT}/v1", "model": "opachi",
+                "key": self._read_settings().get("apps_key", "") if httpd else ""}
+
+    def set_apps(self, on: bool) -> None:
+        if self.apps_server is None:
+            raise ValueError("That switch is only in the phone app.")
+        httpd = self.apps_server[0]
+        if on and httpd is None:
+            key = self._read_settings().get("apps_key") or secrets.token_urlsafe(18)
+            try:
+                httpd = ThreadingHTTPServer(("127.0.0.1", APPS_PORT), make_handler(self, key, True))
+            except OSError:
+                raise ValueError(f"Another app is using the address I need (port {APPS_PORT}). Close it and try again.") from None
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            self._write_setting("apps_key", key)
+            self.apps_server = [httpd]
+        elif not on and httpd is not None:
+            httpd.shutdown()
+            httpd.server_close()
+            self.apps_server = [None]
+        self._write_setting("apps", on)
 
     def helper_state(self) -> dict:
         return {**self.helper.state(), "on": self.helper_on}
@@ -398,7 +430,7 @@ class AppState:
         return self.start_job("evaluate", work)
 
 
-def make_handler(state: AppState, token: str | None):
+def make_handler(state: AppState, token: str | None, apps_only: bool = False):
     class Handler(BaseHTTPRequestHandler):
         server_version = "Opachi"
 
@@ -460,6 +492,8 @@ def make_handler(state: AppState, token: str | None):
         # -- routes
         def do_GET(self) -> None:
             path = urlparse(self.path)
+            if apps_only and not path.path.startswith("/v1/"):
+                return self._json({"error": "not found"}, 404)
             if path.path.startswith(("/api/", "/v1/")):
                 if problem := self._foreign():
                     return self._json({"error": problem}, 403)
@@ -472,7 +506,7 @@ def make_handler(state: AppState, token: str | None):
             self._static(path.path)
 
         def do_POST(self) -> None:
-            if not self.path.startswith(("/api/", "/v1/")):
+            if not self.path.startswith("/v1/" if apps_only else ("/api/", "/v1/")):
                 return self._json({"error": "not found"}, 404)
             if problem := self._foreign():
                 return self._json({"error": problem}, 403)
@@ -500,7 +534,8 @@ def make_handler(state: AppState, token: str | None):
 
         def _api_get(self, route: str, q: dict) -> None:
             if route == "/v1/models":
-                return self._json({"object": "list", "data": [{"id": "opachi", "object": "model", "owned_by": "you"}]})
+                return self._json({"object": "list", "data": [{"id": "opachi", "name": "Opachi", "object": "model", "owned_by": "you",
+                                                                "context_length": 4096, "description": "Your own assistant on this device. It answers from your notes first."}]})
             if route == "/api/state":
                 with state.lock:
                     return self._json(state.overview())
@@ -508,6 +543,8 @@ def make_handler(state: AppState, token: str | None):
                 return self._json(state.job.snapshot())
             if route == "/api/helper":
                 return self._json(state.helper_state())
+            if route == "/api/apps":
+                return self._json(state.apps_state())
             if route == "/api/update":
                 mode = (q.get("check") or [""])[0]
                 return self._json(state.update_status(check=bool(mode), force=mode == "force"))
@@ -525,11 +562,21 @@ def make_handler(state: AppState, token: str | None):
             Opachi keeps the conversation and your notes itself, so only the newest message is read.
             """
             said = next((m.get("content") for m in reversed(b.get("messages") or []) if isinstance(m, dict) and m.get("role") == "user"), "")
+            photo = None
             if isinstance(said, list):
+                photo = next((u for x in said if isinstance(x, dict) and x.get("type") == "image_url"
+                              for u in [str((x.get("image_url") or {}).get("url", ""))] if u.startswith("data:image/") and "," in u), None)
                 said = " ".join(str(x.get("text", "")) for x in said if isinstance(x, dict) and x.get("type") == "text")
-            if not str(said or "").strip():
+            if photo:  # its text is shown and not learned: you may want to correct it first
+                try:
+                    read = state.helper.see(base64.b64decode(photo.split(",", 1)[1]))
+                except (binascii.Error, HelperError) as e:
+                    raise ValueError(str(e)) from None
+                r = {"reply": "The text in the picture:\n\n" + (read or "I found none."), "source": "photo"}
+            elif not str(said or "").strip():
                 raise ValueError("Say something first.")
-            r = state.chat(str(said).strip())
+            else:
+                r = state.chat(str(said).strip())
             text = r["reply"] if r["reply"] is not None else r.get("error") or "I don't know how to reply to that yet."
             if r["source"] == "helper":
                 text += "\n\n(Not from your notes, may be wrong.)"
@@ -629,6 +676,9 @@ def make_handler(state: AppState, token: str | None):
                     return self._json({"text": state.helper.hear(raw) if route == "/api/hear" else state.helper.see(raw)})
                 except HelperError as e:
                     raise ValueError(str(e)) from None
+            if route == "/api/apps":
+                state.set_apps(b.get("on") is True)
+                return self._json(state.apps_state())
             if route == "/api/online":
                 state.set_online(bool(b.get("on")))
                 return self._json({"online": state.online})

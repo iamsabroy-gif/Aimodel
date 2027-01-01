@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -61,7 +62,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         frame = new FrameLayout(this);
-        frame.setBackgroundColor(Color.rgb(15, 17, 21));
+        frame.setBackgroundColor(Color.rgb(16, 33, 27));
         message = new TextView(this);
         message.setText("Starting Opachi…");
         message.setTextColor(Color.rgb(200, 205, 215));
@@ -83,7 +84,7 @@ public class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         setContentView(frame);
-        work(() -> open(phone().callAttr("start", folder(), version(), engine()).toString()));
+        work(() -> open(start(this)));
         // not again when Android rebuilds the screen or it is reopened from the recent apps
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             takeIn(getIntent());
@@ -104,7 +105,8 @@ public class MainActivity extends Activity {
     /** Copy what was shared while we may still read it, then let the page ask whether to learn it. */
     private void takeIn(Intent intent) {
         String action = intent.getAction();
-        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
+        boolean selected = Intent.ACTION_PROCESS_TEXT.equals(action);  // text marked in another app, then "Opachi" in its menu
+        if (!selected && !Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
         new Thread(() -> {
             List<Uri> files = new ArrayList<>();
             try {
@@ -117,7 +119,7 @@ public class MainActivity extends Activity {
             } catch (ClassCastException e) {
                 files.clear();
             }
-            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            CharSequence text = intent.getCharSequenceExtra(selected ? Intent.EXTRA_PROCESS_TEXT : Intent.EXTRA_TEXT);
             if (files.isEmpty() && text != null && text.toString().trim().length() > 0) {
                 offer("text", text.toString().trim(), -1, null);
             }
@@ -192,7 +194,7 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void makeWeb() {
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(15, 17, 21));
+        web.setBackgroundColor(Color.rgb(16, 33, 27));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -281,6 +283,12 @@ public class MainActivity extends Activity {
             sharedCopy(id).delete();
         }
 
+        /** Keep running while other apps may ask Opachi something. */
+        @JavascriptInterface
+        public void stayOn(boolean on) {
+            runOnUiThread(() -> StayOn.set(MainActivity.this, on));
+        }
+
         @JavascriptInterface
         public void backup() {
             runOnUiThread(() -> launch(new Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -360,21 +368,28 @@ public class MainActivity extends Activity {
 
     // ---- the Python side
     private PyObject phone() {
-        if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
-        return Python.getInstance().getModule("opachi.phone");
+        return phone(this);
     }
 
     private String folder() {
-        return new File(getFilesDir(), "brain").getPath();
+        return folder(this);
     }
 
-    /** The program that runs the chat helper (android/build_helper.sh); Android lets an app run only what came inside it. */
-    private String engine() {
-        return new File(getApplicationInfo().nativeLibraryDir, "libllama-server.so").getPath();
+    private static PyObject phone(Context in) {
+        if (!Python.isStarted()) Python.start(new AndroidPlatform(in.getApplicationContext()));
+        return Python.getInstance().getModule("opachi.phone");
     }
 
-    private String version() throws Exception {
-        return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+    private static String folder(Context in) {
+        return new File(in.getFilesDir(), "brain").getPath();
+    }
+
+    /** Starts Opachi, or finds the one already running, and says where its page is. Call it with ONE_AT_A_TIME held. */
+    static String start(Context in) throws Exception {
+        // the program that runs the models (android/build_helper.sh); Android lets an app run only what came inside it
+        String engine = new File(in.getApplicationInfo().nativeLibraryDir, "libllama-server.so").getPath();
+        String version = in.getPackageManager().getPackageInfo(in.getPackageName(), 0).versionName;
+        return phone(in).callAttr("start", folder(in), version, engine).toString();
     }
 
     private void open(String address) {
@@ -385,7 +400,7 @@ public class MainActivity extends Activity {
         void run() throws Exception;
     }
 
-    private static final Object ONE_AT_A_TIME = new Object();
+    static final Object ONE_AT_A_TIME = new Object();
 
     private void work(Task task) {
         new Thread(() -> {

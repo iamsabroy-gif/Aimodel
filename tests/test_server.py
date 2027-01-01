@@ -4,6 +4,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 
@@ -77,6 +78,11 @@ class TestServer(unittest.TestCase):
         code, r = self.call("/v1/chat/completions", talk([{"type": "text", "text": "Where does my sister live?"}]))
         self.assertEqual(code, 200)
         self.assertIn("Delhi", r["choices"][0]["message"]["content"])
+        photo = talk([{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA"}}])
+        with mock.patch("opachi.helper.Helper.see", return_value="TOTAL 60") as see:
+            self.assertIn("TOTAL 60", self.call("/v1/chat/completions", photo)[1]["choices"][0]["message"]["content"])
+        see.assert_called_once_with(b"\0\0\0")
+        self.assertEqual(self.call("/v1/chat/completions", photo)[0], 400)  # no model for photos yet
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}/v1/chat/completions", json.dumps(talk("Where does my sister live?", stream=True)).encode(),
                                      {"Authorization": "Bearer secret"})
         with urllib.request.urlopen(req) as got:

@@ -134,7 +134,7 @@ on the device, so your messages, voice, photos and notes are not sent anywhere.
 | | Best, for computers | Qwen3 8B | 5.0 GB | 16 GB |
 | Finding notes by meaning | comes with any of them | MiniLM L6 | 25 MB | |
 | Voice | Add Voice | Qwen3-ASR 0.6B | 1.0 GB | 4 GB |
-| Photos | Add Photos | PaddleOCR-VL 1.8 | 1.8 GB | 6 GB |
+| Photos | Add Photos | Qwen3.5 2B | 1.9 GB | 6 GB |
 
 - **Your notes come first.** The writing model is asked only when Opachi has no answer of its own, and never fills gaps
   about something your notes name. What it writes is not learned.
@@ -158,7 +158,12 @@ Downloads are checked against fixed SHA-256 sums.
 of it (notes, logic and models) as one model. Give them `http://127.0.0.1:8765/v1`, the model name `opachi`, and any text
 as the key. What you tell it there is remembered as in its own chat.
 
-**Licences:** Granite (IBM), Qwen3 and Qwen3-ASR (Alibaba), PaddleOCR-VL (PaddlePaddle) and MiniLM (Sentence Transformers)
+On the phone, switch on **Brain > Use Opachi in other apps** and copy the address and key it shows. It is off at first, and
+a notification stays while it is on. In MyHarness: **Settings > Accounts and keys > Your own server**, then pick *Opachi* as the model.
+Only the newest message is read, and a picture comes back as the text in it. Opachi doesn't use the other app's tools.
+You can also mark text in most apps and choose **Opachi** in the menu, to learn it, translate it or write a reply.
+
+**Licences:** Granite (IBM), Qwen3, Qwen3.5 and Qwen3-ASR (Alibaba) and MiniLM (Sentence Transformers)
 are under Apache 2.0, and llama.cpp is under MIT. All of them allow commercial use if their notices stay with the app.
 Check the terms of any dataset you ship, too: Wikipedia text needs credit and the same licence.
 
