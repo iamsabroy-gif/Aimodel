@@ -162,7 +162,7 @@ class StudyMixin:
         self._shelf_cache = None
         # these are kept by size, and one sentence out and one in leaves the size the same
         self._df_cache, self._topic_cache, self._vocab_cache = (0, Counter()), (-1, {}), (None, set())
-        self._quantities_cache = self._relations_cache = (None,)
+        self._quantities_cache = self._relations_cache = self._deduction_cache = (None,)
         self._values_key = None
 
     def _remove(self, entries: list[dict], shelve: bool) -> None:

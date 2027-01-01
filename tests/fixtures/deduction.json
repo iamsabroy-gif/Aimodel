@@ -1,0 +1,824 @@
+[
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Who is Omar's grandmother?",
+"want": [
+"amira"
+],
+"not": [
+"karim"
+]
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Who is Omar's grandfather?",
+"want": [
+"karim"
+],
+"not": [
+"amira"
+]
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Who is Omar's uncle?",
+"want": [
+"yusuf"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Is Amira Omar's grandmother?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Is Karim the grandfather of Omar?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "How is Amira related to Omar?",
+"want": [
+"grandmother"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Who are Omar's grandparents?",
+"want": [
+"amira",
+"karim"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Who is Amira's grandson?",
+"want": null,
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Who is Amira's grandchild?",
+"want": [
+"omar"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Who is Omar's cousin?",
+"want": null,
+"not": []
+},
+{
+"skill": "family",
+"notes": "Amira is the mother of Zara. Zara is the mother of Omar. Karim is the father of Zara. Yusuf is the brother of Zara.",
+"q": "Is Zara Omar's sister?",
+"want": "no",
+"not": []
+},
+{
+"skill": "family",
+"notes": "My mother is Anita. Anita's mother is Leela. Ravi is my brother. Ravi's wife is Meera. Ravi's son is Arjun.",
+"q": "Who is my grandmother?",
+"want": [
+"leela"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "My mother is Anita. Anita's mother is Leela. Ravi is my brother. Ravi's wife is Meera. Ravi's son is Arjun.",
+"q": "Who is my nephew?",
+"want": [
+"arjun"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "My mother is Anita. Anita's mother is Leela. Ravi is my brother. Ravi's wife is Meera. Ravi's son is Arjun.",
+"q": "Who is my sister-in-law?",
+"want": [
+"meera"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "My mother is Anita. Anita's mother is Leela. Ravi is my brother. Ravi's wife is Meera. Ravi's son is Arjun.",
+"q": "Who is Arjun's mother?",
+"want": null,
+"not": []
+},
+{
+"skill": "family",
+"notes": "My mother is Anita. Anita's mother is Leela. Ravi is my brother. Ravi's wife is Meera. Ravi's son is Arjun.",
+"q": "Who is Ravi's mother?",
+"want": [
+"anita"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "My mother is Anita. Anita's mother is Leela. Ravi is my brother. Ravi's wife is Meera. Ravi's son is Arjun.",
+"q": "How is Arjun related to me?",
+"want": [
+"nephew"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "My mother is Anita. Anita's mother is Leela. Ravi is my brother. Ravi's wife is Meera. Ravi's son is Arjun.",
+"q": "Is Arjun my son?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Who is the tallest?",
+"want": [
+"anna"
+],
+"not": [
+"ben"
+]
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Who is the shortest?",
+"want": [
+"dev"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Is Anna taller than Dev?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Is Dev taller than Ben?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Who is taller, Cara or Anna?",
+"want": [
+"anna"
+],
+"not": [
+"cara"
+]
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Who is taller than Cara?",
+"want": [
+"anna",
+"ben"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Who is shorter than Ben?",
+"want": [
+"cara",
+"dev"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Who is the second tallest?",
+"want": [
+"ben"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Ben is taller than Cara. Dev is shorter than Cara.",
+"q": "Put them in order from tallest to shortest.",
+"want": [
+"anna",
+"ben",
+"cara",
+"dev"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Anna is taller than Cara.",
+"q": "Who is the shortest?",
+"want": null,
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Anna is taller than Cara.",
+"q": "Is Ben taller than Cara?",
+"want": null,
+"not": []
+},
+{
+"skill": "order",
+"notes": "Anna is taller than Ben. Anna is taller than Cara.",
+"q": "Who is the tallest?",
+"want": [
+"anna"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Priya is 34 years old. Ravi is 29 years old. Meera was born in 1950. Meera is older than Priya.",
+"q": "Who is the oldest?",
+"want": [
+"meera"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Priya is 34 years old. Ravi is 29 years old. Meera was born in 1950. Meera is older than Priya.",
+"q": "Who is the youngest?",
+"want": [
+"ravi"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Priya is 34 years old. Ravi is 29 years old. Meera was born in 1950. Meera is older than Priya.",
+"q": "Is Ravi older than Priya?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Priya is 34 years old. Ravi is 29 years old. Meera was born in 1950. Meera is older than Priya.",
+"q": "How much older is Priya than Ravi?",
+"want": [
+"5"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "The library is north of the school. The school is north of the station.",
+"q": "Is the library north of the station?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "The library is north of the school. The school is north of the station.",
+"q": "Is the station north of the library?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "The library is north of the school. The school is north of the station.",
+"q": "Is the station south of the library?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Lunch is before the meeting. The call is after the meeting.",
+"q": "Is lunch before the call?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Lunch is before the meeting. The call is after the meeting.",
+"q": "Is the call before lunch?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Tom is as tall as Raj. Raj is taller than Lee.",
+"q": "Is Tom taller than Lee?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "How much are the rent and the electricity bill together?",
+"want": [
+"20,000"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "What is the total of the rent, the electricity bill and the water bill?",
+"want": [
+"20,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "Which costs more, the rent or the electricity bill?",
+"want": [
+"rent"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "Which bill is higher, water or electricity?",
+"want": [
+"electricity"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "How much more is the rent than the water bill?",
+"want": [
+"17,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "What is the difference between the rent and the electricity bill?",
+"want": [
+"16,000"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "Is the rent more than the electricity bill?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "Is the water bill more than the electricity bill?",
+"want": "no",
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "How much do my bills add up to?",
+"want": [
+"2,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "What will be left of my salary after the rent?",
+"want": [
+"42,000"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees. The electricity bill is 2,000 rupees. The water bill is 500 rupees. My salary is 60,000 rupees.",
+"q": "How much are the rent and the gas bill together?",
+"want": null,
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees per month. The car insurance is 12,000 rupees per year.",
+"q": "How much is the rent per year?",
+"want": [
+"216,000"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The rent is 18,000 rupees per month. The car insurance is 12,000 rupees per year.",
+"q": "How much are the rent and the car insurance together?",
+"want": [
+"19,000"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Ravi owes me 500 rupees. Meera owes me 300 rupees.",
+"q": "How much am I owed in total?",
+"want": [
+"800"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Ravi owes me 500 rupees. Meera owes me 300 rupees.",
+"q": "Who owes me the most?",
+"want": [
+"ravi"
+],
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All mammals are warm-blooded. A whale is a mammal. Moby is a whale.",
+"q": "Is a whale warm-blooded?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All mammals are warm-blooded. A whale is a mammal. Moby is a whale.",
+"q": "Is Moby warm-blooded?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All mammals are warm-blooded. A whale is a mammal. Moby is a whale.",
+"q": "Is Moby a mammal?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All mammals are warm-blooded. A whale is a mammal. Moby is a whale.",
+"q": "Why is Moby warm-blooded?",
+"want": [
+"whale",
+"mammal"
+],
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No reptiles have fur. A snake is a reptile. Every cat has fur. Tom is a cat.",
+"q": "Does a snake have fur?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No reptiles have fur. A snake is a reptile. Every cat has fur. Tom is a cat.",
+"q": "Does Tom have fur?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No reptiles have fur. A snake is a reptile. Every cat has fur. Tom is a cat.",
+"q": "Is Tom a reptile?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No reptiles have fur. A snake is a reptile. Every cat has fur. Tom is a cat.",
+"q": "Is a snake a cat?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All the pupils wear uniforms. Lina wears a uniform.",
+"q": "Is Lina a pupil?",
+"want": null,
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Birds can fly. Penguins are birds. Penguins cannot fly. Pingu is a penguin.",
+"q": "Can Pingu fly?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Birds can fly. Penguins are birds. Penguins cannot fly. Pingu is a penguin.",
+"q": "Can all birds fly?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Some roses are red. This flower is a rose.",
+"q": "Is this flower red?",
+"want": null,
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Only members can enter the club. Raj is not a member. Lee can enter the club.",
+"q": "Can Raj enter the club?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Only members can enter the club. Raj is not a member. Lee can enter the club.",
+"q": "Is Lee a member?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If it rains, the match is cancelled. If the match is cancelled, we stay home. It is raining.",
+"q": "Is the match cancelled?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If it rains, the match is cancelled. If the match is cancelled, we stay home. It is raining.",
+"q": "Do we stay home?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If it rains, the match is cancelled. The match is not cancelled.",
+"q": "Is it raining?",
+"want": "no",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If it rains, the match is cancelled. The match is cancelled.",
+"q": "Is it raining?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If it rains, the match is cancelled. It is not raining.",
+"q": "Is the match cancelled?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Anyone over 18 can vote. Ravi is 20 years old. Arjun is 12 years old. I am 35 years old.",
+"q": "Can Ravi vote?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Anyone over 18 can vote. Ravi is 20 years old. Arjun is 12 years old. I am 35 years old.",
+"q": "Can I vote?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Anyone over 18 can vote. Ravi is 20 years old. Arjun is 12 years old. I am 35 years old.",
+"q": "Who can vote?",
+"want": [
+"ravi"
+],
+"not": [
+"arjun"
+]
+},
+{
+"skill": "conditions",
+"notes": "Anyone over 18 can vote. Ravi is 20 years old. Arjun is 12 years old. I am 35 years old.",
+"q": "Why can Ravi vote?",
+"want": [
+"18",
+"20"
+],
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If someone is a member, they can borrow books. Meera is a member.",
+"q": "Can Meera borrow books?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Orders over 500 rupees get free delivery. My order is 650 rupees.",
+"q": "Does my order get free delivery?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "The shop is open unless it is a holiday. Today is not a holiday.",
+"q": "Is today a holiday?",
+"want": "no",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "The key is either in the drawer or in the car. The key is not in the drawer.",
+"q": "Is the key in the car?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "The key is either in the drawer or in the car. The key is not in the drawer.",
+"q": "Where is the key?",
+"want": [
+"car"
+],
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "Sam is a cook or a baker. Sam is not a baker.",
+"q": "Is Sam a cook?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "Sam is a cook or a baker.",
+"q": "Is Sam a cook?",
+"want": null,
+"not": []
+},
+{
+"skill": "place",
+"notes": "The passport is in the blue folder. The blue folder is in the top drawer. The top drawer is in the bedroom.",
+"q": "Is the passport in the bedroom?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "place",
+"notes": "The passport is in the blue folder. The blue folder is in the top drawer. The top drawer is in the bedroom.",
+"q": "What is in the bedroom?",
+"want": [
+"passport",
+"folder",
+"drawer"
+],
+"not": []
+},
+{
+"skill": "place",
+"notes": "The passport is in the blue folder. The blue folder is in the top drawer. The top drawer is in the bedroom.",
+"q": "Is the passport in the kitchen?",
+"want": null,
+"not": []
+},
+{
+"skill": "time",
+"notes": "The bakery opens at 6 in the morning. The cafe opens at 8 in the morning. The gym is open from 6 am to 10 pm. The clinic is open Monday to Friday.",
+"q": "Which opens earlier, the bakery or the cafe?",
+"want": [
+"bakery"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "The bakery opens at 6 in the morning. The cafe opens at 8 in the morning. The gym is open from 6 am to 10 pm. The clinic is open Monday to Friday.",
+"q": "Is the gym open at 9 pm?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The bakery opens at 6 in the morning. The cafe opens at 8 in the morning. The gym is open from 6 am to 10 pm. The clinic is open Monday to Friday.",
+"q": "Is the gym open at 11 pm?",
+"want": "no",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The bakery opens at 6 in the morning. The cafe opens at 8 in the morning. The gym is open from 6 am to 10 pm. The clinic is open Monday to Friday.",
+"q": "How long is the gym open?",
+"want": [
+"16"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "The bakery opens at 6 in the morning. The cafe opens at 8 in the morning. The gym is open from 6 am to 10 pm. The clinic is open Monday to Friday.",
+"q": "Is the clinic open on Sunday?",
+"want": "no",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The bakery opens at 6 in the morning. The cafe opens at 8 in the morning. The gym is open from 6 am to 10 pm. The clinic is open Monday to Friday.",
+"q": "Is the clinic open on Wednesday?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "My flight is on 12 March 2027. The insurance expires on 14 April 2027. The exam is on 3 March 2027.",
+"q": "Which comes first, my flight or the exam?",
+"want": [
+"exam"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "My flight is on 12 March 2027. The insurance expires on 14 April 2027. The exam is on 3 March 2027.",
+"q": "Is the exam before my flight?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "My flight is on 12 March 2027. The insurance expires on 14 April 2027. The exam is on 3 March 2027.",
+"q": "How many days are there between the exam and my flight?",
+"want": [
+"9"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "My flight is on 12 March 2027. The insurance expires on 14 April 2027. The exam is on 3 March 2027.",
+"q": "Is the insurance expiring before my flight?",
+"want": "no",
+"not": []
+},
+{
+"skill": "same thing",
+"notes": "My dog is called Rex. Rex is a retriever. All retrievers love water.",
+"q": "Does my dog love water?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "same thing",
+"notes": "My dog is called Rex. Rex is a retriever. All retrievers love water.",
+"q": "Does Rex love water?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "same thing",
+"notes": "Dr Mehta is my dentist. Dr Mehta works at City Clinic. City Clinic is in Andheri.",
+"q": "Where does my dentist work?",
+"want": [
+"city clinic"
+],
+"not": []
+},
+{
+"skill": "conflict",
+"notes": "All swans are white. Coco is a swan. Coco is not white.",
+"q": "Is Coco white?",
+"want": "no",
+"not": []
+}
+]

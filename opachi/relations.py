@@ -264,7 +264,7 @@ class Relations:
         classes = {c for lst in self.isa.values() for c, _, _ in lst}
         if asked in classes:  # a kind I know about, and not one of this thing's kinds
             cls, sent, src = self.isa[who][0]
-            return (f"No, not as far as I know. {cap(m.group(1))} is {_article(cls)} {cls}.",
+            return (f"No, not as far as I know. {cap(sent.rstrip('.'))}.",
                     [{"kind": "inference", "text": sent, "source": src}])
         return None
 

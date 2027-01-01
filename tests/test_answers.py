@@ -37,9 +37,10 @@ class TestStatedComparisons(unittest.TestCase):
         self.assertTrue(ask(self.m, "Is Neptune bigger than Earth?").startswith("Yes."))
 
     def test_unknown_negated_or_contradicted_is_left_open(self):
-        for q in ("Is Jupiter bigger than Mars?", "Is Tom older than Rex?", "Is Rex older than Tom?",
-                  "Is Ann taller than Bob?"):
+        for q in ("Is Jupiter bigger than Mars?", "Is Tom older than Rex?"):
             self.assertIsNone(ask(self.m, q), q)
+        self.assertEqual(ask(self.m, "Is Rex older than Tom?"), "No. Rex is not older than Tom.")  # said outright
+        self.assertNotRegex(ask(self.m, "Is Ann taller than Bob?") or "", "^(Yes|No)")
 
 
 class TestAmounts(unittest.TestCase):
