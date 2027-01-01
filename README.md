@@ -362,6 +362,8 @@ Rules can use *all, every, no, only, if, unless, only if, either ... or* and *ov
 - **"Usually" stays "probably"**: "Cats are lazy" gives "Probably yes". Maybes, opinions and hearsay prove nothing.
 - **Notes that contradict each other are shown**, not picked from.
 - **Forgetting or changing a note changes everything that followed from it.**
+- **Different kinds of things rule each other out** (`kinds.py`): "Is India a fruit?" gives "No. India is a country, not a fruit."
+  Words with two meanings, such as Apple or Mercury, are left open.
 
 It reads plain sentences like those above; a rule worded in an unusual way may not be understood.
 Code: `logic.py` (rules), `kin.py` (family), `scales.py` (order, amounts, time), `deduce.py` (puts them together).

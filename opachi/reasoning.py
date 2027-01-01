@@ -330,11 +330,28 @@ def pronoun(fact: dict) -> str:
     return "they" if stem(word) != word and len(subj) == 1 else "it"
 
 
+_NOT_A_KIND = re.compile(r"^(?:in|on|at|from|near|of|under|over|by|with|like|as|to|for|than|between|inside|behind)\b|\bthan\b|\w-and-\w", re.I)
+
+
+def full_name(phrase: str) -> bool:
+    """'South Africa', 'the Federated States of Micronesia': a name whose last word alone means something else."""
+    return bool(re.match(r"^(?:[Tt]he )?[A-Z][\w'’-]* (?:(?:of|and|the) )*[A-Z]", phrase))
+
+
+_PART = re.compile(r"\b(?:South|North|East|West|New|Central|Equatorial)[- ]([A-Z]\w+)")
+
+
+def another_place(asked: str, said: str) -> bool:
+    """'South Africa is a country' says nothing about Africa."""
+    return any(re.search(rf"\b{m[1]}\b", asked, re.I) and not re.search(re.escape(m[0]), asked, re.I) and not re.search(rf"(?<!{m[0].split(m[1])[0]})\b{m[1]}\b", said)
+               for m in _PART.finditer(said))
+
+
 def isa_chain(facts: list[dict], start: str, goal: str, max_depth: int = 4) -> list[dict] | None:
     """Find 'start is ... is goal' through is-a facts (breadth-first search)."""
     edges = defaultdict(list)
     for f in facts:
-        if f["rel"] in ("be", "be called") and not f["neg"]:
+        if f["rel"] in ("be", "be called") and not f["neg"] and not _NOT_A_KIND.search(f["obj"]):  # being in Asia is not being a kind of Asia
             a, b = head(f["subj"]), head(f["obj"])
             if a and b and a != b:
                 edges[a].append((b, f))
@@ -346,6 +363,8 @@ def isa_chain(facts: list[dict], start: str, goal: str, max_depth: int = 4) -> l
         if len(path) >= max_depth:
             continue
         for nxt, f in edges.get(node, ()):
+            if path and full_name(f["subj"]) and not full_name(path[-1]["obj"]):
+                continue  # "... is a state" does not lead to "The Federated States of Micronesia is a country"
             if nxt not in seen:
                 seen.add(nxt)
                 queue.append((nxt, path + [f]))
