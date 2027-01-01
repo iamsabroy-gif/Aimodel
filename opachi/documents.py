@@ -263,8 +263,31 @@ def _bill_line(line: str) -> tuple[str, str, str] | None:
     n = len(words) - 1
     while n and _COUNT.match(words[n - 1]):
         n -= 1
-    what = " ".join(words[:n]).strip(" .-:")
-    return (what, " ".join(w for w in words[n:-1] if w not in ("=", ":")), words[-1]) if re.search(r"[^\W\d_]{2}", what) else None
+    what = re.sub(r"\s*\([^)]*$", "", " ".join(words[:n])).strip(" .-:")  # "TOTAL (Qty 2.00) 60.000"
+    return (what, " ".join(w for w in words[n:-1] if w not in ("=", ":")).strip(")"), words[-1]) if re.search(r"[^\W\d_]{2}", what) else None
+
+
+def _join_amounts(lines: list[str]) -> list[str]:
+    """"TOTAL", "174,600" on two lines -> "TOTAL 174,600". Three totals and then their three amounts are paired in order."""
+    out, n = [], 0
+    while n < len(lines):
+        end = n
+        while end < len(lines) and all(_COUNT.match(w) or _AMOUNT.match(w) for w in lines[end].split()):
+            end += 1
+        if end == n:
+            out.append(lines[n])
+            n += 1
+            continue
+        found, many = lines[n:end], end - n
+        labels = out[-many:]
+        if many > 1 and len(labels) == many and all(_TOTALS.search(x) and not _bill_line(x) for x in labels):
+            out[-many:] = [f"{a} {b}" for a, b in zip(labels, found)]
+        elif out and not _bill_line(out[-1]) and not _BILL_LABEL.match(out[-1]):
+            out[-1] += " " + " ".join(found)
+        else:
+            out += found
+        n = end
+    return out
 
 
 def notes_from_photo(text: str) -> str:
@@ -275,15 +298,16 @@ def notes_from_photo(text: str) -> str:
     """
     lines = [re.sub(r"\s+", " ", x).strip(" -*|#") for x in text.splitlines()]
     lines = [x for x in lines if x]
+    as_read, lines = lines, _join_amounts(lines)
     sums = [x for x in lines if _bill_line(x)]
     if len(sums) < 2 or len(sums) * 4 < len(lines):
         out = ""
-        for line in lines:
+        for line in as_read:
             out += line + ("\n" if re.search(r"[.!?:।]$", line) else " ")
         return out.strip()
     shop = next((x for x in lines[:3] if x not in sums and ":" not in x and len(re.findall(r"[^\W\d_]", x)) > 2 and not re.search(r"\d{3}", x)), "")
     bill = f"the {shop.title() if shop.isupper() else shop} bill" if shop else "the bill"
-    low = lambda t: " ".join(w if w.isupper() and len(w) < 5 and w not in ("CASH", "TAX", "DATE", "BILL", "NO", "PAID") else w.lower() for w in t.split())  # noqa: E731
+    low = lambda t: " ".join(w if w.isupper() and len(w) < 5 and w not in ("CASH", "TAX", "DATE", "BILL", "NO", "PAID", "SUB") else w.lower() for w in t.split())  # noqa: E731
     out = []
     for line in lines:
         label, m = _BILL_LABEL.match(line), _bill_line(line)

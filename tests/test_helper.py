@@ -92,6 +92,9 @@ class TestRules(unittest.TestCase):
         self.assertEqual(notes.split("\n"), ["The bill number on the Sharma Electricals bill is 4471.", "The LED Bulb on the Sharma Electricals bill costs 240.00 (9W 2 x 120.00).",
                                              "The Ceiling Fan on the Sharma Electricals bill costs 2,450.00 (1 x 2,450.00).", "The GST on the Sharma Electricals bill is 484.20 (18%).",
                                              "The total on the Sharma Electricals bill is 3,174.20."])
+        notes = notes_from_photo("CAFE ROMA\nAVOCADO COFFEE\n1\n61,000\nSUBTOTAL\nTOTAL\n61,000\n55,000\nCASH\n60,000")  # amounts on lines of their own
+        self.assertEqual(notes.split("\n"), ["The AVOCADO COFFEE on the Cafe Roma bill costs 61,000 (1).", "The subtotal on the Cafe Roma bill is 61,000.",
+                                             "The total on the Cafe Roma bill is 55,000.", "The cash on the Cafe Roma bill is 60,000."])
         self.assertEqual(notes_from_photo("The library opens at nine and\ncloses at six."), "The library opens at nine and closes at six.")
 
     def test_translation(self):
