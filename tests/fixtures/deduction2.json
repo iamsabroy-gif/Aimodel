@@ -1,0 +1,532 @@
+[
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "Who is Dev's cousin?",
+"want": [
+"mira"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "Who is Mira's uncle?",
+"want": [
+"arun"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "How are Dev and Mira related?",
+"want": [
+"cousin"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "Is Lata Dev's mother?",
+"want": null,
+"not": []
+},
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "Who is Arun's wife?",
+"want": [
+"lata"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "Who are Kamala's grandchildren?",
+"want": [
+"dev",
+"mira"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "Is Vijay Arun's brother?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "family",
+"notes": "Kamala has two sons, Arun and Vijay. Arun has a son named Dev. Vijay's daughter is Mira. Lata is married to Arun.",
+"q": "Is Mira Kamala's granddaughter?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "family",
+"notes": "Sam is John's son. John is Peter's son. Peter is Paul's son.",
+"q": "Who is Sam's great-grandfather?",
+"want": [
+"paul"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Sam is John's son. John is Peter's son. Peter is Paul's son.",
+"q": "Is Paul Sam's brother?",
+"want": "no",
+"not": []
+},
+{
+"skill": "family",
+"notes": "My friend Nikhil has a sister called Pooja. My sister is Divya.",
+"q": "Who is my sister?",
+"want": [
+"divya"
+],
+"not": [
+"pooja"
+]
+},
+{
+"skill": "family",
+"notes": "My friend Nikhil has a sister called Pooja. My sister is Divya.",
+"q": "Who is Nikhil's sister?",
+"want": [
+"pooja"
+],
+"not": [
+"divya"
+]
+},
+{
+"skill": "order",
+"notes": "Maths is harder than English. English is harder than Art. History is as hard as English.",
+"q": "What is the hardest subject?",
+"want": [
+"maths"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Maths is harder than English. English is harder than Art. History is as hard as English.",
+"q": "Is History harder than Art?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Maths is harder than English. English is harder than Art. History is as hard as English.",
+"q": "Is Maths easier than Art?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Maths is harder than English. English is harder than Art. History is as hard as English.",
+"q": "Is History harder than English?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Mumbai is more crowded than Pune. Pune is more crowded than Nashik.",
+"q": "Is Mumbai more crowded than Nashik?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Mumbai is more crowded than Pune. Pune is more crowded than Nashik.",
+"q": "Which is the least crowded?",
+"want": [
+"nashik"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Grandpa is 81 years old. Dad is 52 years old. I am 20 years old.",
+"q": "How many years older is Dad than me?",
+"want": [
+"32"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Grandpa is 81 years old. Dad is 52 years old. I am 20 years old.",
+"q": "Who is older than me?",
+"want": [
+"dad",
+"grandpa"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Grandpa is 81 years old. Dad is 52 years old. I am 20 years old.",
+"q": "Am I the oldest?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "Rohan is twice as old as Isha. Isha is 11 years old.",
+"q": "How old is Rohan?",
+"want": [
+"22"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Tea is better than coffee. Coffee is better than tea.",
+"q": "Is tea better than coffee?",
+"want": null,
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Groceries cost 6,000 rupees a month. Petrol costs 3,500 rupees a month. School fees are 1.2 lakh rupees a year. I earn 70,000 rupees a month.",
+"q": "What do groceries and petrol add up to?",
+"want": [
+"9,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Groceries cost 6,000 rupees a month. Petrol costs 3,500 rupees a month. School fees are 1.2 lakh rupees a year. I earn 70,000 rupees a month.",
+"q": "How much do I spend on groceries and petrol together?",
+"want": [
+"9,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Groceries cost 6,000 rupees a month. Petrol costs 3,500 rupees a month. School fees are 1.2 lakh rupees a year. I earn 70,000 rupees a month.",
+"q": "How much are the school fees per month?",
+"want": [
+"10,000"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Groceries cost 6,000 rupees a month. Petrol costs 3,500 rupees a month. School fees are 1.2 lakh rupees a year. I earn 70,000 rupees a month.",
+"q": "What's left of my salary after groceries, petrol and school fees?",
+"want": [
+"50,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Groceries cost 6,000 rupees a month. Petrol costs 3,500 rupees a month. School fees are 1.2 lakh rupees a year. I earn 70,000 rupees a month.",
+"q": "Is petrol cheaper than groceries?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Groceries cost 6,000 rupees a month. Petrol costs 3,500 rupees a month. School fees are 1.2 lakh rupees a year. I earn 70,000 rupees a month.",
+"q": "How much is petrol for 3 months?",
+"want": [
+"10,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The laptop costs $900. The printer costs 12,000 rupees.",
+"q": "Which is more expensive, the laptop or the printer?",
+"want": null,
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The laptop costs $900. The printer costs 12,000 rupees.",
+"q": "What do the laptop and the printer cost together?",
+"want": null,
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "I owe Ravi 200 rupees. I owe Sana 350 rupees. Ravi owes me 50 rupees.",
+"q": "How much do I owe in total?",
+"want": [
+"550"
+],
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All nuts are banned at school. Cashews are nuts. Almonds are nuts. Raisins are not nuts.",
+"q": "Are cashews banned at school?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All nuts are banned at school. Cashews are nuts. Almonds are nuts. Raisins are not nuts.",
+"q": "Are raisins banned at school?",
+"want": null,
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Every employee gets 20 days of leave. Contractors do not get leave. Ria is an employee. Om is a contractor.",
+"q": "Does Ria get 20 days of leave?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Every employee gets 20 days of leave. Contractors do not get leave. Ria is an employee. Om is a contractor.",
+"q": "Does Om get leave?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No pets are allowed in the building. Bruno is a pet.",
+"q": "Is Bruno allowed in the building?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All squares are rectangles. All rectangles have four sides. No circles have four sides.",
+"q": "Do squares have four sides?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All squares are rectangles. All rectangles have four sides. No circles have four sides.",
+"q": "Is a circle a square?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All squares are rectangles. All rectangles have four sides. No circles have four sides.",
+"q": "Are all rectangles squares?",
+"want": null,
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Nobody under 18 can drive. Kabir is 15 years old. Asha is 30 years old.",
+"q": "Can Kabir drive?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Nobody under 18 can drive. Kabir is 15 years old. Asha is 30 years old.",
+"q": "Can Asha drive?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If the traffic light is green, cars can go. If the traffic light is red, cars must stop. The traffic light is red.",
+"q": "Must cars stop?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If the traffic light is green, cars can go. If the traffic light is red, cars must stop. The traffic light is red.",
+"q": "Can cars go?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "You get a refund only if you have the receipt. I do not have the receipt.",
+"q": "Do I get a refund?",
+"want": "no",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If Maya wins, Leo loses. Maya does not win.",
+"q": "Does Leo lose?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "The heating is on if the temperature is below 15. Unless the door is shut, the cat escapes. The door is not shut.",
+"q": "Does the cat escape?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Customers who spend more than 1000 rupees get a gift. Employees can leave early on Friday. Neha is a customer.",
+"q": "Does Neha get a gift?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If the bus is late, I take a taxi. If I take a taxi, I pay more. The bus is late.",
+"q": "Do I pay more?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If the bus is late, I take a taxi. If I take a taxi, I pay more. The bus is late.",
+"q": "Why do I pay more?",
+"want": [
+"bus",
+"taxi"
+],
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "The parcel is at the post office, at home or at the office. The parcel is not at home. The parcel is not at the office.",
+"q": "Where is the parcel?",
+"want": [
+"post office"
+],
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "The parcel is at the post office, at home or at the office. The parcel is not at home. The parcel is not at the office.",
+"q": "Is the parcel at home?",
+"want": "no",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "Either Ana or Bo broke the vase. Ana did not break the vase.",
+"q": "Did Bo break the vase?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "Either Ana or Bo broke the vase. Ana did not break the vase.",
+"q": "Who broke the vase?",
+"want": [
+"bo"
+],
+"not": []
+},
+{
+"skill": "place",
+"notes": "My wallet is in my bag. My bag is in the car. The umbrella is in the car.",
+"q": "Is my wallet in the car?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "place",
+"notes": "My wallet is in my bag. My bag is in the car. The umbrella is in the car.",
+"q": "What is in the car?",
+"want": [
+"wallet",
+"bag",
+"umbrella"
+],
+"not": []
+},
+{
+"skill": "place",
+"notes": "My wallet is in my bag. My bag is in the car. The umbrella is in the car.",
+"q": "Where is my wallet?",
+"want": [
+"bag"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "The library is open on weekdays from 9:30 am to 6 pm. The pool is closed on Mondays. Dinner is at 8 pm. The film starts at 9 pm.",
+"q": "Is the library open at 5 pm?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The library is open on weekdays from 9:30 am to 6 pm. The pool is closed on Mondays. Dinner is at 8 pm. The film starts at 9 pm.",
+"q": "Is the library open on Saturday?",
+"want": "no",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The library is open on weekdays from 9:30 am to 6 pm. The pool is closed on Mondays. Dinner is at 8 pm. The film starts at 9 pm.",
+"q": "Is the pool open on Monday?",
+"want": "no",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The library is open on weekdays from 9:30 am to 6 pm. The pool is closed on Mondays. Dinner is at 8 pm. The film starts at 9 pm.",
+"q": "Is the pool open on Tuesday?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The library is open on weekdays from 9:30 am to 6 pm. The pool is closed on Mondays. Dinner is at 8 pm. The film starts at 9 pm.",
+"q": "Is the library closed at 7 pm?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The library is open on weekdays from 9:30 am to 6 pm. The pool is closed on Mondays. Dinner is at 8 pm. The film starts at 9 pm.",
+"q": "Is the film after dinner?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "Diwali is on 29 October 2027. My birthday is on 2 November 2027.",
+"q": "What is the gap between Diwali and my birthday?",
+"want": [
+"4"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "Diwali is on 29 October 2027. My birthday is on 2 November 2027.",
+"q": "Is my birthday before Diwali?",
+"want": "no",
+"not": []
+},
+{
+"skill": "same thing",
+"notes": "My car is a Swift. All Swifts run on petrol. My boss is Mr Khanna. Mr Khanna is from Jaipur.",
+"q": "Does my car run on petrol?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "same thing",
+"notes": "My car is a Swift. All Swifts run on petrol. My boss is Mr Khanna. Mr Khanna is from Jaipur.",
+"q": "Where is my boss from?",
+"want": [
+"jaipur"
+],
+"not": []
+}
+]

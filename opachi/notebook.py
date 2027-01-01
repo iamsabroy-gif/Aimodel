@@ -43,7 +43,7 @@ class NotebookMixin:
             if not asked:
                 return None
             rest = rest.rstrip("? ")
-        if _NOT_A_NOTE.match(rest) or len(rest.split()) < 3:
+        if (_NOT_A_NOTE.match(rest) and not (m.group("mark") and re.match(r"if\b.+,", rest, re.I))) or len(rest.split()) < 3:
             return None
         if re.match(r"^\W*(?:note|save)\s", text, re.I) and not m.group("mark"):
             return None  # "Save water ...", "Note paper is ..." say something else

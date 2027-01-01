@@ -32,6 +32,7 @@ Everything is saved (a JSON "brain" plus the networks' weights in .npz).
 
 from __future__ import annotations
 
+import datetime
 import json
 import math
 import os
@@ -63,6 +64,7 @@ from .vectors import PretrainedVectors
 from .writer import WriterMixin
 from .everyday import EverydayMixin
 from .notebook import NotebookMixin
+from .deduce import Deduction
 
 _WORD_RE = re.compile(r"\S+")
 
@@ -368,6 +370,8 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
             self.last_query = text  # feedback must remember the subject, not a bare pronoun
         request = self.everyday_kind(text)  # "Summarise ...", "Compare A and B", "Explain X"
 
+        if request and looks_like_question(text) and self._deduction().answer(text):
+            request = None  # "What is the difference between the rent and the bill?" is a sum
         exact = self._exact_memory(text)
         ranked = [] if told else [exact] if exact else self.rank(text)
         best = ranked[0][0] if ranked else 0.0
@@ -408,10 +412,11 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
             self._last_talk = talk["templates"]
             self.last_trace = [{"kind": "smalltalk", "source": "my greetings",
                                 "text": "Recognised a greeting: " + ", ".join(talk["intents"])}]
-        elif not looks_like_question(text) and not request:
+        elif not looks_like_question(text) and not request and not (
+                Deduction.is_request(text) and self._deduction().answer(text)):  # "Put them in order from ..."
             self._updated = []
             noted = (self._learn_name(text) or self.note(text)) if learn else []
-            kept = self._keep_as_said(text) if told and not noted else []
+            kept = self._keep_as_said(text) if not noted and (told or learn and self._deduction().useful(text)) else []
             if kept:
                 self.last_reply = "Got it: " + " ".join(rsn.sentence(rsn.flip_person(s)) for s in kept)
                 self.last_source, best = "noted", 1.0
@@ -1104,6 +1109,12 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
         if rate:
             result = self._quantities().compare_rates(rate)
             return (result[0], 0.9, result[1]) if result else None
+        deduced = self._deduction().answer(text)  # follows from several notes
+        if deduced:
+            return deduced
+        missing = self._deduction().kin.unknown(text)  # "Who is Arjun's mother?": someone else's mother won't do
+        if missing and self._someone_elses(*missing):
+            return None
         worked = self._quantities().answer(text) or links.answer(text)  # compared, counted, chained
         if worked:
             reply, steps = worked
@@ -1113,6 +1124,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
             forward, reverse = links.order_paths(text)
             stated = None if forward or reverse else stated_comparison(text, self.knowledge)
             return (stated[0], 0.9, stated[1]) if stated else None
+        named = None if _depth else self._deduction().rename(text)  # "my dentist" -> "Dr Mehta"
+        if named:
+            plain, by_name = self.explain(text, _depth=1), self.explain(named, _depth=1)
+            return by_name if by_name and (not plain or by_name[1] > plain[1]) else plain
         text = self.understand_question(text)
         kind = rsn.question_kind(text)
         asked = members_question(text)
@@ -1216,6 +1231,14 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
         if not reply.startswith(("Yes", "Probably yes")):
             return True
         said = [t.get("sentence") or t["text"] for t in steps if t["kind"] != "inference"]
+        if re.match(r"^\W*\w+ (?:all|every|each)\b", text, re.I) and not any(re.search(r"\b(?:all|every|each|any|always)\b", s, re.I) for s in said):
+            return False  # "Most birds can fly" does not make all of them fly
+        few = re.compile(r"^\W*(?:some|many|most|few|several)\b", re.I)
+        if any(few.match(s) for s in said) and not re.search(r"\b(?:some|many|most|few|several|any)\b", text, re.I):
+            return False  # "Some cars are electric" says nothing about mine
+        whose = re.search(r"\b([a-z]+) (of|with|to|by|from) ([A-Z][a-z]+)\W*$", text)
+        if whose and said and all(whose[3] not in s and re.search(rf"\b{whose[1]} {whose[2]} [A-Z]", s) for s in said):
+            return False  # a friend of Bea is not a friend of Cal
         if any(unreal(s, text) for s in said) or (len(said) == 1 and beside(said[0], text)):
             return False
         return "by" not in tokenize(text) or any(says_so(text, s) for s in said)
@@ -1338,6 +1361,19 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
             sentences += [{"text": f["text"], "source": f["source"]} for f in self.facts if f.get("text")]
             self._quantities_cache = (key, Quantities(sentences))
         return self._quantities_cache[1]
+
+    def _someone_elses(self, name: str, role: str) -> bool:
+        """Every note about a mother says whose she is, and it is never this person's."""
+        last = re.escape(name.split()[-1])
+        about = [k["text"] for k in self.knowledge if re.search(rf"\b{role}", k["text"], re.I)]
+        owned = re.compile(rf"\b(?:my|our|(?!{last})[A-Z][\w-]*['’]s?) (?:\w+ )?{role}|\b{role} of (?:my|our|(?!{last})[A-Z])", re.I)
+        return all(owned.search(t) and not re.search(rf"\b{last}\b", t) for t in about)
+
+    def _deduction(self) -> Deduction:
+        key = (len(self.knowledge), datetime.date.today())
+        if getattr(self, "_deduction_cache", (None,))[0] != key:
+            self._deduction_cache = (key, Deduction([{"text": k["text"], "source": k["source"]} for k in self.knowledge], key[1]))
+        return self._deduction_cache[1]
 
     def _relations(self) -> Relations:
         key = (len(self.knowledge), len(self.facts))

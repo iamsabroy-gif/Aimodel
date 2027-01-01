@@ -64,7 +64,9 @@ class TestComparisonProofs(unittest.TestCase):
         m = LearningModel()
         m.add_document("Lina is taller than Max. Max is taller than Jo. Jo is taller than Lina. "
                        "Jo is faster than Ada.", "order.txt")
-        self.assertIsNone(m.respond("Is Lina taller than Jo?", learn=False)[0])
+        reply, confidence = m.respond("Is Lina taller than Jo?", learn=False)
+        self.assertTrue(reply.startswith("Your notes disagree"))
+        self.assertEqual(confidence, 0)
         self.assertIsNone(m.respond("Is Lina faster than Ada?", learn=False)[0])
 
 

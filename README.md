@@ -342,6 +342,31 @@ object), e.g. "Cats are mammals" → `Cats | are | mammals`. It uses them to:
   which is a golden retriever."
 - **Talk to you about you:** "I", "my" in your notes become "you", "your".
 
+### Working things out from your notes
+
+It also answers questions that no single note answers, and shows the notes it used:
+
+| You told it | You ask | It says |
+|---|---|---|
+| My father is Suresh. Suresh's mother is Leela. | Who is my grandmother? | Leela |
+| Anna is taller than Ben. Ben is taller than Cara. | Who is the shortest? Put them in order from tallest to shortest. | Cara; Anna, Ben, Cara |
+| The rent is 18,000 rupees a month. The gym costs 12,000 rupees a year. | How much are the rent and the gym together? | 19,000 rupees a month |
+| If it rains, the match is cancelled. It is raining. | Is the match cancelled? Why? | Yes, with both notes |
+| Every dog barks. My dog is called Rex. Rex is a dog. | Does my dog bark? | Yes |
+| The keys are in the drawer or in the car. The keys are not in the car. | Where are the keys? | In the drawer |
+| The dentist is open Monday to Saturday from 10 am to 7 pm. | Is the dentist open at 8 pm? | No |
+
+Rules can use *all, every, no, only, if, unless, only if, either ... or* and *over 18*. The rules it follows:
+
+- **Yes or no only when the notes prove it.** "If it rains, the match is cancelled" does not make a cancelled match mean rain.
+- **"Usually" stays "probably"**: "Cats are lazy" gives "Probably yes". Maybes, opinions and hearsay prove nothing.
+- **Notes that contradict each other are shown**, not picked from.
+- **Forgetting or changing a note changes everything that followed from it.**
+
+It reads plain sentences like those above; a rule worded in an unusual way may not be understood.
+Code: `logic.py` (rules), `kin.py` (family), `scales.py` (order, amounts, time), `deduce.py` (puts them together).
+Score it with `python -m opachi.deduction_trial tests/fixtures/deduction.json --misses`.
+
 `/why` shows every step: which facts and evidence it used, where each came
 from, and what it inferred. `/facts <topic>` lists what it knows.
 

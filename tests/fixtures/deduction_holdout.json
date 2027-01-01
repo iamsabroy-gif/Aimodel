@@ -1,0 +1,671 @@
+[
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Who is Nora's grandmother?",
+"want": [
+"petra"
+],
+"not": [
+"hugo"
+]
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Who is Nora's aunt?",
+"want": [
+"ida"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Is Petra the grandmother of Nora?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Who are Petra's children?",
+"want": [
+"elias",
+"ida"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Who is Finn's father?",
+"want": [
+"elias"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Is Ida Elias's sister?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Who is Ida's niece?",
+"want": [
+"nora"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "Who is Nora's cousin?",
+"want": null,
+"not": []
+},
+{
+"skill": "family",
+"notes": "Nora is the daughter of Elias. Elias is the son of Petra. Hugo is Petra's husband. Nora is the sister of Finn. Ida is the daughter of Petra.",
+"q": "What is Ida to Nora?",
+"want": [
+"aunt"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Sunita is my wife. Sunita's father is Mohan. Kiran is my daughter.",
+"q": "Who is my father-in-law?",
+"want": [
+"mohan"
+],
+"not": []
+},
+{
+"skill": "family",
+"notes": "Sunita is my wife. Sunita's father is Mohan. Kiran is my daughter.",
+"q": "Who is Kiran's father?",
+"want": null,
+"not": []
+},
+{
+"skill": "family",
+"notes": "Sunita is my wife. Sunita's father is Mohan. Kiran is my daughter.",
+"q": "Is Mohan my father-in-law?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "family",
+"notes": "Sunita is my wife. Sunita's father is Mohan. Kiran is my daughter.",
+"q": "Who is Mohan's daughter?",
+"want": [
+"sunita"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "The red box is heavier than the green box. The green box is heavier than the blue box. The yellow box is lighter than the blue box.",
+"q": "Which box is the heaviest?",
+"want": [
+"red"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "The red box is heavier than the green box. The green box is heavier than the blue box. The yellow box is lighter than the blue box.",
+"q": "Which box is the lightest?",
+"want": [
+"yellow"
+],
+"not": [
+"red"
+]
+},
+{
+"skill": "order",
+"notes": "The red box is heavier than the green box. The green box is heavier than the blue box. The yellow box is lighter than the blue box.",
+"q": "Is the red box heavier than the yellow box?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "The red box is heavier than the green box. The green box is heavier than the blue box. The yellow box is lighter than the blue box.",
+"q": "Is the yellow box heavier than the green box?",
+"want": "no",
+"not": []
+},
+{
+"skill": "order",
+"notes": "The red box is heavier than the green box. The green box is heavier than the blue box. The yellow box is lighter than the blue box.",
+"q": "Which is heavier, the blue box or the red box?",
+"want": [
+"red box"
+],
+"not": [
+"blue box,"
+]
+},
+{
+"skill": "order",
+"notes": "The red box is heavier than the green box. The green box is heavier than the blue box. The yellow box is lighter than the blue box.",
+"q": "What is the second heaviest box?",
+"want": [
+"green"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Kim is faster than Lou. Max is faster than Lou.",
+"q": "Is Kim faster than Max?",
+"want": null,
+"not": []
+},
+{
+"skill": "order",
+"notes": "Kim is faster than Lou. Max is faster than Lou.",
+"q": "Who is the slowest?",
+"want": [
+"lou"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Kim is faster than Lou. Max is faster than Lou.",
+"q": "Who is the fastest?",
+"want": null,
+"not": []
+},
+{
+"skill": "order",
+"notes": "Tara is 12 years old. Veer is 15 years old. Neel is 9 years old.",
+"q": "Who is the eldest?",
+"want": [
+"veer"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Tara is 12 years old. Veer is 15 years old. Neel is 9 years old.",
+"q": "Who is older, Tara or Neel?",
+"want": [
+"tara"
+],
+"not": [
+"neel,"
+]
+},
+{
+"skill": "order",
+"notes": "Tara is 12 years old. Veer is 15 years old. Neel is 9 years old.",
+"q": "Who is younger than Tara?",
+"want": [
+"neel"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "Tara is 12 years old. Veer is 15 years old. Neel is 9 years old.",
+"q": "What is the age difference between Veer and Neel?",
+"want": [
+"6"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "The phone is more expensive than the watch. The watch is more expensive than the bag.",
+"q": "Is the phone more expensive than the bag?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "The phone is more expensive than the watch. The watch is more expensive than the bag.",
+"q": "What is the cheapest?",
+"want": [
+"bag"
+],
+"not": []
+},
+{
+"skill": "order",
+"notes": "The bank is to the left of the cafe. The cafe is to the left of the gym.",
+"q": "Is the bank to the left of the gym?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "order",
+"notes": "The bank is to the left of the cafe. The cafe is to the left of the gym.",
+"q": "Is the bank to the right of the gym?",
+"want": "no",
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The school fee is Rs 45,000. The bus fee is Rs 6,500. The uniform costs Rs 3,000.",
+"q": "What do the school fee and the bus fee come to?",
+"want": [
+"51,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The school fee is Rs 45,000. The bus fee is Rs 6,500. The uniform costs Rs 3,000.",
+"q": "How much will the school fee, bus fee and uniform cost in all?",
+"want": [
+"54,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The school fee is Rs 45,000. The bus fee is Rs 6,500. The uniform costs Rs 3,000.",
+"q": "Is the bus fee less than the uniform?",
+"want": "no",
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The school fee is Rs 45,000. The bus fee is Rs 6,500. The uniform costs Rs 3,000.",
+"q": "Which is the cheapest, the school fee, the bus fee or the uniform?",
+"want": [
+"uniform"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The school fee is Rs 45,000. The bus fee is Rs 6,500. The uniform costs Rs 3,000.",
+"q": "How much cheaper is the uniform than the bus fee?",
+"want": [
+"3,500"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The school fee is Rs 45,000. The bus fee is Rs 6,500. The uniform costs Rs 3,000.",
+"q": "What is the sum of the bus fee and the exam fee?",
+"want": null,
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The internet costs $40 a month. The phone plan costs $25 a month.",
+"q": "How much do the internet and the phone plan cost together?",
+"want": [
+"65"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "The internet costs $40 a month. The phone plan costs $25 a month.",
+"q": "How much does the internet cost a year?",
+"want": [
+"480"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Asha owes me $20. I owe Bina $50.",
+"q": "How much does Asha owe me?",
+"want": [
+"20"
+],
+"not": []
+},
+{
+"skill": "amounts",
+"notes": "Asha owes me $20. I owe Bina $50.",
+"q": "Who do I owe?",
+"want": [
+"bina"
+],
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Every violin has four strings. All violins are instruments. Stella is a violin.",
+"q": "Does Stella have four strings?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Every violin has four strings. All violins are instruments. Stella is a violin.",
+"q": "Is Stella an instrument?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Every violin has four strings. All violins are instruments. Stella is a violin.",
+"q": "Does every instrument have four strings?",
+"want": null,
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No fish can walk. Nemo is a fish. All sharks are fish.",
+"q": "Can Nemo walk?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No fish can walk. Nemo is a fish. All sharks are fish.",
+"q": "Can sharks walk?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "No fish can walk. Nemo is a fish. All sharks are fish.",
+"q": "Is Nemo a shark?",
+"want": null,
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All doctors are graduates. Vik is not a graduate. Ela is a doctor.",
+"q": "Is Vik a doctor?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All doctors are graduates. Vik is not a graduate. Ela is a doctor.",
+"q": "Is Ela a graduate?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "All doctors are graduates. Vik is not a graduate. Ela is a doctor.",
+"q": "Who is a graduate?",
+"want": [
+"ela"
+],
+"not": [
+"vik"
+]
+},
+{
+"skill": "kinds",
+"notes": "Some cars are electric. My car is a car.",
+"q": "Is my car electric?",
+"want": null,
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Dogs like bones. Bruno is a dog. Bruno does not like bones.",
+"q": "Does Bruno like bones?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Dogs like bones. Bruno is a dog. Bruno does not like bones.",
+"q": "Do all dogs like bones?",
+"want": "no",
+"not": []
+},
+{
+"skill": "kinds",
+"notes": "Only adults may buy tickets. Jai is not an adult.",
+"q": "May Jai buy tickets?",
+"want": "no",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If the light is red, the machine is off. If the machine is off, the door is unlocked. The light is red.",
+"q": "Is the door unlocked?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If the light is red, the machine is off. If the machine is off, the door is unlocked. The light is red.",
+"q": "Is the machine on?",
+"want": "no",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If the alarm is on, the light is green. The light is not green.",
+"q": "Is the alarm on?",
+"want": "no",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Whenever the office is closed, calls go to Mina. The office is closed.",
+"q": "Do calls go to Mina?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Children under 5 travel free. Mia is 3 years old and is a child. Leo is 8 years old and is a child.",
+"q": "Does Mia travel free?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Children under 5 travel free. Mia is 3 years old and is a child. Leo is 8 years old and is a child.",
+"q": "Does Leo travel free?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "You can join the club if you are at least 16. Zoe is 16 years old. Ben is 14 years old.",
+"q": "Can Zoe join the club?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "You can join the club if you are at least 16. Zoe is 16 years old. Ben is 14 years old.",
+"q": "Who can join the club?",
+"want": [
+"zoe"
+],
+"not": [
+"ben"
+]
+},
+{
+"skill": "conditions",
+"notes": "Everyone who has a ticket can enter. Omar has a ticket. Lily does not have a ticket.",
+"q": "Can Omar enter?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "Everyone who has a ticket can enter. Omar has a ticket. Lily does not have a ticket.",
+"q": "Can Lily enter?",
+"want": null,
+"not": []
+},
+{
+"skill": "conditions",
+"notes": "If Tom comes, Jerry leaves. If Jerry leaves, Spike is happy. Spike is not happy.",
+"q": "Does Tom come?",
+"want": "no",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "Either Mark or Lena has the keys. Mark does not have the keys.",
+"q": "Does Lena have the keys?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "Either Mark or Lena has the keys. Mark does not have the keys.",
+"q": "Who has the keys?",
+"want": [
+"lena"
+],
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "The meeting is on Monday or Tuesday. The meeting is not on Monday.",
+"q": "Is the meeting on Tuesday?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "either-or",
+"notes": "The cat is in the garden or in the shed. The cat is not in the shed.",
+"q": "Where is the cat?",
+"want": [
+"garden"
+],
+"not": []
+},
+{
+"skill": "place",
+"notes": "The ring is in the small box. The small box is in the safe. The safe is in the office. The lamp is in the hall.",
+"q": "Is the ring in the office?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "place",
+"notes": "The ring is in the small box. The small box is in the safe. The safe is in the office. The lamp is in the hall.",
+"q": "What is in the safe?",
+"want": [
+"ring",
+"box"
+],
+"not": [
+"lamp"
+]
+},
+{
+"skill": "place",
+"notes": "The ring is in the small box. The small box is in the safe. The safe is in the office. The lamp is in the hall.",
+"q": "Is the lamp in the office?",
+"want": null,
+"not": []
+},
+{
+"skill": "time",
+"notes": "The pharmacy is open from 9 am to 8 pm. The bank closes at 4 pm. The post office closes at 6 pm. The market is open Tuesday to Saturday.",
+"q": "Is the pharmacy open at 7:30 pm?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The pharmacy is open from 9 am to 8 pm. The bank closes at 4 pm. The post office closes at 6 pm. The market is open Tuesday to Saturday.",
+"q": "Is the pharmacy open at 8 am?",
+"want": "no",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The pharmacy is open from 9 am to 8 pm. The bank closes at 4 pm. The post office closes at 6 pm. The market is open Tuesday to Saturday.",
+"q": "Which closes later, the bank or the post office?",
+"want": [
+"post office"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "The pharmacy is open from 9 am to 8 pm. The bank closes at 4 pm. The post office closes at 6 pm. The market is open Tuesday to Saturday.",
+"q": "Is the market open on Monday?",
+"want": "no",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The pharmacy is open from 9 am to 8 pm. The bank closes at 4 pm. The post office closes at 6 pm. The market is open Tuesday to Saturday.",
+"q": "How many hours is the pharmacy open?",
+"want": [
+"11"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "The wedding is on 5 June 2027. The visa expires on 20 May 2027.",
+"q": "Is the wedding after the visa expires?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "time",
+"notes": "The wedding is on 5 June 2027. The visa expires on 20 May 2027.",
+"q": "Which is earlier, the wedding or the visa?",
+"want": [
+"visa"
+],
+"not": []
+},
+{
+"skill": "time",
+"notes": "The wedding is on 5 June 2027. The visa expires on 20 May 2027.",
+"q": "How many days are between the visa and the wedding?",
+"want": [
+"16"
+],
+"not": []
+},
+{
+"skill": "same thing",
+"notes": "My cat is named Luna. Luna is a Persian. All Persians have long hair.",
+"q": "Does my cat have long hair?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "same thing",
+"notes": "Our plumber is Ravi. Ravi lives in Thane.",
+"q": "Where does our plumber live?",
+"want": [
+"thane"
+],
+"not": []
+},
+{
+"skill": "conflict",
+"notes": "All swans are white. All black things are not white. Coco is a swan.",
+"q": "Is Coco white?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "conflict",
+"notes": "Tim is a liar. Tim is not a liar. All liars are bad.",
+"q": "Is Tim a liar?",
+"want": null,
+"not": []
+}
+]
