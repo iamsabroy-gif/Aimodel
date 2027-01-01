@@ -22,3 +22,5 @@ android/local.properties
 *.jks
 *.keystore
 *.apk
+android/app/src/main/jniLibs/
+android/app/src/main/assets/

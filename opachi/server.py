@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .datasets import import_dataset
 from .documents import DocumentError
+from .helper import Helper, HelperError, Unsure, asks_fact, follows_up, known_subject, may_try, related, split_question, wants_writing
 from .model import LearningModel
 from .updater import UpdateError, Updater, env
 
@@ -61,6 +62,10 @@ class AppState:
         # the switch in the app is remembered; --offline starts without lookups whatever it says
         self.online = bool(settings.get("online", online)) and online
         self._last_check = 0.0
+        self.helper = Helper(os.path.join(os.path.dirname(os.path.abspath(brain)), "models"))
+        self.helper_on = settings.get("helper", True) is not False
+        self._several = False  # the last message held more than one question
+        self._helped = None  # the question the helper answered last, until Opachi answers one itself
 
     def _load(self) -> None:
         self.model = LearningModel.load(self.brain)
@@ -143,8 +148,30 @@ class AppState:
 
     # -- chat
     def chat(self, text: str) -> dict:
+        """A reply; a message with several questions is answered one question at a time."""
+        parts = split_question(text) if not self.model._exact_memory(text) else [text]
+        self._several = len(parts) > 1
+        if not self._several:
+            return self._one(text)
+        answers = [(p, self._one(p)) for p in parts]
+        self._helped = None
+        if all(a["reply"] is None for _, a in answers):
+            return self._one(text)
+        sources = {a["source"] for _, a in answers if a["reply"]}
+        return {"reply": "\n".join(f"{i}. " + (a["reply"] or f"{p} " + (a.get("error") or "I don't know that yet."))
+                                   + (" (chat helper, may be wrong)" if a["source"] == "helper" else "") for i, (p, a) in enumerate(answers, 1)),
+                "confidence": min(a["confidence"] for _, a in answers if a["reply"]) if sources != {"helper"} else 0.0,
+                "source": sources.pop() if len(sources) == 1 else "several",
+                "trace": [{**t, "text": f"({i}) {t['text']}"} for i, (_, a) in enumerate(answers, 1) for t in a["trace"]]}
+
+    def _one(self, text: str) -> dict:
         m = self.model
+        helper = self.helper if self.helper_on and self.helper.state()["ready"] else None
+        again = bool(helper and self._helped and follows_up(text))
+        if helper and (again or wants_writing(text)) and not m._exact_memory(text):
+            return self._help(text, again)
         with self.lock:
+            self._helped = None
             try:
                 reply, confidence = m.respond(text, use_web=self.online)
             except NET_ERRORS:
@@ -153,10 +180,52 @@ class AppState:
             trace = [{"kind": s["kind"], "text": s["text"], "source": s["source"]}
                      for s in m.last_trace if s.get("source") != "my reasoning" or s["kind"] == "inference"]
             self.save()
+        if reply is None and helper and may_try(text):
+            return self._help(text)
         return {"reply": reply, "confidence": round(float(confidence or 0), 2), "source": source, "trace": trace}
+
+    def _help(self, text: str, follow_up: bool = False) -> dict:
+        """The chat helper's reply. It is not learned, and it says that it isn't from your notes."""
+        m = self.model
+        with self.lock:
+            about = None if follow_up or not asks_fact(text) else known_subject(text, m.knowledge)
+            if about:  # your notes come first: the helper may not fill their gaps with guesses
+                return {"reply": None, "confidence": 0.0, "source": None, "trace": [],
+                        "error": f"Your notes don't say. They do say: {about['text']}"}
+            notes = [] if follow_up else related(text, m.knowledge) if wants_writing(text) else []
+            name = m.user_name() or ""
+        try:
+            reply = self.helper.reply(text, [n["text"] for n in notes], follow_up, name)
+        except Unsure:
+            return {"reply": None, "confidence": 0.0, "source": None, "trace": [],
+                    "error": "I'm not sure. It isn't in your notes, and the chat helper gave a different answer each time I asked."}
+        except HelperError as e:
+            return {"reply": None, "confidence": 0.0, "source": None, "trace": [], "error": str(e)}
+        self._helped = text
+        trace = [{"kind": "helper", "text": f"Written by {self.helper.about['name']} on this device. It can be wrong.", "source": "chat helper"}]
+        trace += [{"kind": "note", "text": n["text"], "source": n["source"]} for n in notes]
+        return {"reply": reply, "confidence": 0.0, "source": "helper", "trace": trace, "notes": len(notes),
+                "check": self.helper.doubts}
+
+    def set_helper(self, on: bool) -> None:
+        self.helper_on = bool(on)
+        self._write_setting("helper", self.helper_on)
+        if not on:
+            self.helper.stop()
+
+    def helper_state(self) -> dict:
+        return {**self.helper.state(), "on": self.helper_on}
 
     def rate(self, good: bool, better: str = "") -> dict:
         m = self.model
+        if self._several:
+            return {"ok": False, "message": "That was several answers at once. Ask that question on its own, then rate it."}
+        if self._helped is not None:  # only your own words are learned, never the helper's
+            if good:
+                return {"ok": True, "message": "Thanks! I don't learn from the chat helper's replies, so this one isn't saved."}
+            if better.strip():
+                return {**self.teach(self._helped, better.strip()), "message": "Thanks, I'll say that next time."}
+            return {"ok": True, "message": "Okay. The chat helper is a small model and is often wrong."}
         with self.lock:
             if m.last_reply is None:
                 return {"ok": False, "message": "Nothing to rate yet."}
@@ -421,6 +490,8 @@ def make_handler(state: AppState, token: str | None):
                     return self._json(state.overview())
             if route == "/api/job":
                 return self._json(state.job.snapshot())
+            if route == "/api/helper":
+                return self._json(state.helper_state())
             if route == "/api/update":
                 mode = (q.get("check") or [""])[0]
                 return self._json(state.update_status(check=bool(mode), force=mode == "force"))
@@ -488,6 +559,24 @@ def make_handler(state: AppState, token: str | None):
                     raise ValueError("Confirm that everything should be erased.")
                 state.erase()
                 return self._json({"ok": True})
+            if route == "/api/helper":
+                what = text("do")
+                try:
+                    if what == "download":
+                        if not state.helper.state()["able"]:
+                            raise HelperError(state.helper.state()["why_not"])
+                        state.helper.download(text("model"))
+                    elif what == "cancel":
+                        state.helper.cancel()
+                    elif what == "delete":
+                        state.helper.delete()
+                    elif what in ("on", "off"):
+                        state.set_helper(what == "on")
+                    else:
+                        raise ValueError("Say what to do with the chat helper.")
+                except HelperError as e:
+                    raise ValueError(str(e)) from None
+                return self._json(state.helper_state())
             if route == "/api/online":
                 state.set_online(bool(b.get("on")))
                 return self._json({"online": state.online})
@@ -554,6 +643,7 @@ def main(argv: list[str] | None = None) -> None:
 
     def restart() -> None:
         """Start the server again in this same process, with the same settings and the same access link."""
+        httpd.state.helper.stop()  # type: ignore[attr-defined]
         httpd.state.save()  # type: ignore[attr-defined]
         httpd.server_close()
         print("\nOpachi was updated: restarting...", flush=True)
@@ -574,6 +664,7 @@ def main(argv: list[str] | None = None) -> None:
         pass
     finally:
         stop.set()
+        httpd.state.helper.stop()  # type: ignore[attr-defined]
         httpd.state.save()  # type: ignore[attr-defined]
         httpd.server_close()
         print("\nSaved. Bye!")

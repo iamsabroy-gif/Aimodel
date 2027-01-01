@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         setContentView(frame);
-        work(() -> open(phone().callAttr("start", folder(), version()).toString()));
+        work(() -> open(phone().callAttr("start", folder(), version(), engine()).toString()));
         // not again when Android rebuilds the screen or it is reopened from the recent apps
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             takeIn(getIntent());
@@ -337,6 +337,11 @@ public class MainActivity extends Activity {
 
     private String folder() {
         return new File(getFilesDir(), "brain").getPath();
+    }
+
+    /** The program that runs the chat helper (android/build_helper.sh); Android lets an app run only what came inside it. */
+    private String engine() {
+        return new File(getApplicationInfo().nativeLibraryDir, "libllama-server.so").getPath();
     }
 
     private String version() throws Exception {

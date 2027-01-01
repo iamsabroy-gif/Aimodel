@@ -83,11 +83,11 @@ def picture(name):
         f.write(adb("exec-out", "screencap", "-p", binary=True))
 
 
-def say(text, answer):
+def say(text, answer, seconds=60):
     tap(BOX)
     adb("shell", "input", "text", text.replace(" ", "%s").replace("?", r"\?"))
     adb("shell", "input", "keyevent", "66")
-    wait(answer)
+    wait(answer, seconds)
     print("ok:", text)
 
 
@@ -188,5 +188,17 @@ wait(BOX, 60)
 say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
 picture("4-restored")
 print("ok: closed, reopened and restored")
+
+# the chat helper: fetch the small model, then have it write something on the phone itself
+tap("Brain$")
+tap(r"^Smaller \(639 MB\)$")
+wait("^Ready. It uses 639 MB", 900)
+picture("5-helper-ready")
+tap("Chat$")
+say("Write a two line poem about rain", "chat helper . not from your notes, may be wrong", 240)
+picture("6-helper")
+say("Where does my sister live?", r"^Your sister Priya lives in Delhi")
+say("What is my blood group?", "^I don.t know how to reply to that yet")
+print("ok: the chat helper wrote on the phone, and my notes still answer first")
 crashes = adb("logcat", "-d", "-b", "crash")
 assert "app.opachi" not in crashes, crashes

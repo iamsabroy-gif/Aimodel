@@ -1236,12 +1236,35 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
                 parts, steps = parts[:1], [s for s in steps if s["kind"] != "inference"][:1]
             parts.insert(0, "I can't prove a yes or no from what I know, but here's what I found:")
             confidence *= 0.8
+        else:
+            better = self._better_lead(text, steps)
+            if better:
+                parts = [self._rephrase(better) if better["kind"] == "evidence" else rsn.sentence(better["text"])]
+                steps = [better]
+        titled = re.findall(r"\b(?:Mr|Mrs|Ms|Dr|Prof)\.? [A-Z]\w+", text)
+        if titled and not any(t.replace(".", "") in (s.get("sentence") or s["text"]).replace(".", "") for t in titled for s in steps):
+            return None  # Shah Jahan is not Mr Shah
         if evidence is not None:  # keep what the feedback network needs to learn from
             features = {t["text"]: t["features"] for t in evidence[2]}
             for step in steps:
                 if step.get("sentence") in features:
                     step["features"] = features[step["sentence"]]
         return " ".join(parts), confidence, steps
+
+    def _better_lead(self, text: str, steps: list[dict]) -> dict | None:
+        """The sentence that should have come first: "The capital of Belgium is Brussels" must not open the answer about
+        France when a sentence about the capital of France was found too."""
+        names = {w.lower() for w in re.findall(r"(?<=[\w,] )[A-Z][\w-]+", text)} - set(STOPWORDS)
+        found = [s for s in steps if s["kind"] != "inference"]
+        said = [set(tokenize(s.get("sentence") or s["text"])) for s in found]
+        if not names or len(found) < 2 or names & said[0] or not re.search(r"\b(?:of|in|for|to|by) [A-Z]", found[0].get("sentence") or found[0]["text"]):
+            return None  # only when it is about some other name
+        wanted = {w: {stem(f) for f in forms} | {w} for w, forms in self._wanted(text).items()}
+        for step, words in zip(found[1:], said[1:]):
+            stems = {stem(w) for w in words}
+            if names <= words and all(forms & stems for forms in wanted.values()):
+                return step
+        return None
 
     @staticmethod
     def _asked_about(text: str):
