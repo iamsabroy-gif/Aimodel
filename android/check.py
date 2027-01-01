@@ -155,12 +155,12 @@ say("When does the gym membership end?", r"30 June 2027")
 picture("2b-attached")
 
 tap("Brain$")
-reach_text("^app 1")
 picture("3-brain")
 reach("^Save a backup$")
 tap("(?i)^save$", last=True)
 time.sleep(4)
 wait("^Save a backup$")
+reach_text("^app 1")
 print("ok: backup saved")
 
 # Share > Opachi: text while it is open, then a file from the Files app
