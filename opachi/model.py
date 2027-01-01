@@ -107,7 +107,10 @@ _MANNER = re.compile(r"\b(by|through|via|using)\s+\w+ing\b", re.I)  # "by gather
 _WHEN = re.compile(r"^\W*(when|what year|in what year|(?:at |on )?what (?:time|day|date)(?= (?:is|are|was|were|do|does|did|will)\b))\b", re.I)
 _WHAT_TIME = re.compile(r"^\W*(?:at |on )?what (time|day|date) (?=(?:is|are|was|were|do|does|did|will)\b)", re.I)
 # the hour something happens, for "What time ...?"
-_HOUR = re.compile(r"\b\d{1,2}(?:[:.]\d\d)?\s*(?:am|pm|a\.m|p\.m|o['’]clock)\b|\b\d{1,2}:\d\d\b|\b(?:noon|midnight|midday|sunrise|sunset)\b", re.I)
+_HOUR = re.compile(r"\b\d{1,2}(?:[:.]\d\d)?\s*(?:am|pm|a\.m|p\.m|o['’]clock)\b|\b\d{1,2}:\d\d\b|\b(?:noon|midnight|midday|sunrise|sunset)\b|"
+                   r"\b(?:at|by|from|until|till|around|before|after)\s+(?:about\s+)?(?:half\s+past\s+|(?:a\s+)?quarter\s+(?:past|to)\s+)?"
+                   r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
+                   r"(?=\s*(?:$|[.,;!]|and\b|to\b|until\b|till\b|sharp\b|on\b|in\s+the\b|every\b|each\b|at\s+night\b))", re.I)
 _DATE = re.compile(r"\b\d{3,4}\b|\b(january|february|march|april|may|june|july|august|september|october|november|"
                    r"december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|noon|"
                    r"today|tomorrow|yesterday|spring|summer|autumn|fall|winter)\b|\b\d{1,2}(st|nd|rd|th)\s+century\b|"

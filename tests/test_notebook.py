@@ -109,7 +109,9 @@ class TestRepeatingDates(unittest.TestCase):
                 ("My salary is credited on the last day of the month.", ("When is my salary credited?",)),
                 ("The school fees are due quarterly.", ("When are the school fees due?",)),
                 ("The bins are collected every Tuesday.", ("What day are the bins collected?",)),
-                ("The gym is open from 6 am to 10 pm.", ("What time does the gym open?",))):
+                ("The gym is open from 6 am to 10 pm.", ("What time does the gym open?",)),
+                ("The bakery opens at 7 in the morning.", ("What time does the bakery open?",)),
+                ("Dinner is at half past eight.", ("What time is dinner?",))):
             for q in questions:
                 self.assertEqual(ask(model(doc), q, learn=False).lower().replace("your", "my"), doc.lower(), q)
 
@@ -118,6 +120,7 @@ class TestRepeatingDates(unittest.TestCase):
 
     def test_no_time_means_no_answer(self):
         self.assertEqual(ask(model("The gym is open every day."), "What time does the gym open?", learn=False), "")
+        self.assertEqual(ask(model("The train leaves from platform 5."), "What time does the train leave?", learn=False), "")
         self.assertEqual(ask(model("The bill is on the 5th floor."), "When is the bill due?", learn=False), "")
 
 
