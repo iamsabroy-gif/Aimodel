@@ -154,6 +154,10 @@ On a computer (Mac, Linux, Windows) install [llama.cpp](https://github.com/ggml-
 `llama-server` (`brew install llama.cpp` on a Mac), then start the app as below. The Android app has it built in.
 Downloads are checked against fixed SHA-256 sums.
 
+**Use Opachi from other apps:** while it runs on your computer, apps that accept a custom OpenAI-style address can use all
+of it (notes, logic and models) as one model. Give them `http://127.0.0.1:8765/v1`, the model name `opachi`, and any text
+as the key. What you tell it there is remembered as in its own chat.
+
 **Licences:** Granite (IBM), Qwen3 and Qwen3-ASR (Alibaba), PaddleOCR-VL (PaddlePaddle) and MiniLM (Sentence Transformers)
 are under Apache 2.0, and llama.cpp is under MIT. All of them allow commercial use if their notices stay with the app.
 Check the terms of any dataset you ship, too: Wikipedia text needs credit and the same licence.

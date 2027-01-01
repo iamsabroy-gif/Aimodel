@@ -532,10 +532,13 @@ class Helper:
         """The text in a photo. Nothing is kept."""
         data = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
         said = self._take_in("see", {"type": "image_url", "image_url": {"url": data}}, MODELS[self.can("see")]["look"] if self.can("see") else "", 1200)
-        lines: list[str] = []
-        for line in (x.strip() for x in said.splitlines()):
-            if line and lines[-3:] != [line] * 3:  # small models sometimes repeat a line without end
-                lines.append(line)
+        lines = [x.strip() for x in said.splitlines() if x.strip()]
+        for n in range(len(lines)):  # a photo it can't make out can send it round in circles: "New, Cele, New, Cele, ..."
+            for size in range(1, 5):
+                if lines[n:n + size] * 4 == lines[n:n + 4 * size]:
+                    if n < 3:
+                        raise HelperError("I can't read that photo. Try again closer, flatter and in better light.")
+                    return "\n".join(lines[:n])
         return "\n".join(lines)
 
     # ------------------------------------------------------------------ finding notes by meaning

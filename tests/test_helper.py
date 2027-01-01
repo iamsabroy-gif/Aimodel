@@ -34,7 +34,7 @@ ENGINE = textwrap.dedent('''\
                 self.wfile.write(json.dumps({"data": [{"index": i, "embedding": r} for i, r in enumerate(rows)]}).encode()); return
             said = b["messages"][-1]["content"]
             if isinstance(said, list):  # a recording or a photo
-                out = "language English<asr_text>My sister lives in Delhi." if said[0]["type"] == "input_audio" and "--mmproj" in sys.argv else "TOTAL 60\\n" * 9
+                out = "language English<asr_text>My sister lives in Delhi." if said[0]["type"] == "input_audio" and "--mmproj" in sys.argv else ("TOTAL 60\\nCASH 60\\nA 1\\n" if "good" in str(said) else "") + "New\\nCele\\n" * 9
             elif "using only the notes" in b["messages"][0]["content"]:
                 said = said if "doctor for teeth" in said else ""
                 out = "Your dentist is Dr Mehta." if said else "NOT FOUND"
@@ -153,7 +153,9 @@ class TestWithEngine(unittest.TestCase):
                 open(path, "w").close()
             self.assertTrue(h.has(model))
         self.assertEqual(h.hear(b"RIFF"), "My sister lives in Delhi.")
-        self.assertEqual(h.see(b"\xff\xd8"), "TOTAL 60\nTOTAL 60\nTOTAL 60")  # a runaway repeat is cut
+        with mock.patch.dict(helper.MODELS["paddleocr-vl"], {"look": "good"}):
+            self.assertEqual(h.see(b"\xff\xd8"), "TOTAL 60\nCASH 60\nA 1")  # going round in circles is cut off
+        self.assertRaises(HelperError, h.see, b"\xff\xd8")  # and nothing else means it couldn't read it
         self.assertEqual(list(h._runs), ["big"])  # one big model in memory at a time
         h.delete("qwen3-asr")
         self.assertEqual((h.can("hear"), h.can("see"), h.ready), (None, "paddleocr-vl", True))

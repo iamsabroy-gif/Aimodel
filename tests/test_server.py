@@ -70,6 +70,21 @@ class TestServer(unittest.TestCase):
             time.sleep(0.1)
         self.fail("job never finished")
 
+    def test_other_apps_can_use_it_as_a_model(self):
+        talk = lambda text, **more: {"model": "opachi", "messages": [{"role": "system", "content": "Be nice."}, {"role": "user", "content": text}], **more}  # noqa: E731
+        self.assertEqual(self.call("/v1/models")[1]["data"][0]["id"], "opachi")
+        self.call("/v1/chat/completions", talk("My sister Priya lives in Delhi."))
+        code, r = self.call("/v1/chat/completions", talk([{"type": "text", "text": "Where does my sister live?"}]))
+        self.assertEqual(code, 200)
+        self.assertIn("Delhi", r["choices"][0]["message"]["content"])
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/v1/chat/completions", json.dumps(talk("Where does my sister live?", stream=True)).encode(),
+                                     {"Authorization": "Bearer secret"})
+        with urllib.request.urlopen(req) as got:
+            lines = got.read().decode().strip().split("\n\n")
+        self.assertIn("Delhi", json.loads(lines[0][6:])["choices"][0]["delta"]["content"])
+        self.assertEqual(lines[-1], "data: [DONE]")
+        self.assertEqual(self.call("/v1/models", token=None)[0], 401)
+
     def test_app_files_and_auth(self):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/") as r:
             self.assertIn(b"Opachi", r.read())

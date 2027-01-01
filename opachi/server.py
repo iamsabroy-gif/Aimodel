@@ -14,6 +14,7 @@ import json
 import mimetypes
 import os
 import secrets
+import signal
 import socket
 import sys
 import threading
@@ -459,7 +460,7 @@ def make_handler(state: AppState, token: str | None):
         # -- routes
         def do_GET(self) -> None:
             path = urlparse(self.path)
-            if path.path.startswith("/api/"):
+            if path.path.startswith(("/api/", "/v1/")):
                 if problem := self._foreign():
                     return self._json({"error": problem}, 403)
                 if not self._authorized():
@@ -471,7 +472,7 @@ def make_handler(state: AppState, token: str | None):
             self._static(path.path)
 
         def do_POST(self) -> None:
-            if not self.path.startswith("/api/"):
+            if not self.path.startswith(("/api/", "/v1/")):
                 return self._json({"error": "not found"}, 404)
             if problem := self._foreign():
                 return self._json({"error": problem}, 403)
@@ -498,6 +499,8 @@ def make_handler(state: AppState, token: str | None):
             self._send(200, data, ctype, {"Cache-Control": "no-cache"})
 
         def _api_get(self, route: str, q: dict) -> None:
+            if route == "/v1/models":
+                return self._json({"object": "list", "data": [{"id": "opachi", "object": "model", "owned_by": "you"}]})
             if route == "/api/state":
                 with state.lock:
                     return self._json(state.overview())
@@ -516,12 +519,36 @@ def make_handler(state: AppState, token: str | None):
                 return self._json({"memories": state.memories()})
             self._json({"error": "not found"}, 404)
 
+        def _completion(self, b: dict) -> None:
+            """The whole of Opachi as a model for other apps on this device, in the form OpenAI's API made common.
+
+            Opachi keeps the conversation and your notes itself, so only the newest message is read.
+            """
+            said = next((m.get("content") for m in reversed(b.get("messages") or []) if isinstance(m, dict) and m.get("role") == "user"), "")
+            if isinstance(said, list):
+                said = " ".join(str(x.get("text", "")) for x in said if isinstance(x, dict) and x.get("type") == "text")
+            if not str(said or "").strip():
+                raise ValueError("Say something first.")
+            r = state.chat(str(said).strip())
+            text = r["reply"] if r["reply"] is not None else r.get("error") or "I don't know how to reply to that yet."
+            if r["source"] == "helper":
+                text += "\n\n(Not from your notes, may be wrong.)"
+            head = {"id": "chatcmpl-" + secrets.token_hex(8), "created": int(time.time()), "model": "opachi"}
+            if not b.get("stream"):
+                return self._json({**head, "object": "chat.completion", "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+                                   "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]})
+            parts = [{"delta": {"role": "assistant", "content": text}, "finish_reason": None}, {"delta": {}, "finish_reason": "stop"}]
+            lines = [json.dumps({**head, "object": "chat.completion.chunk", "choices": [{"index": 0, **x}]}) for x in parts] + ["[DONE]"]
+            self._send(200, "".join(f"data: {x}\n\n" for x in lines).encode(), "text/event-stream", {"Cache-Control": "no-store"})
+
         def _api_post(self, route: str, b: dict) -> None:
             text = lambda key: str(b.get(key, "")).strip()  # noqa: E731
             if route == "/api/chat":
                 if not text("text"):
                     raise ValueError("Say something first.")
                 return self._json(state.chat(text("text")))
+            if route == "/v1/chat/completions":
+                return self._completion(b)
             if route == "/api/rate":
                 return self._json(state.rate(bool(b.get("good")), text("better")))
             if route == "/api/teach":
@@ -683,6 +710,7 @@ def main(argv: list[str] | None = None) -> None:
     if not local:
         print("Anyone with that link can use and teach your model, so keep it to your own Wi-Fi.")
     print("Then use the browser menu: 'Add to Home screen' to install it. Ctrl+C stops it.")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # stopped by the system: still save, and stop the models too
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
