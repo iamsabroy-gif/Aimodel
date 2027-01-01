@@ -94,6 +94,8 @@ python -m opachi.train_writer --data writer_data --size small --device mps
 - Your notes stay on the phone. Web lookups start **off**; switch them on in **Brain** if you want them.
 - **Brain > Save a backup** writes everything it knows to one file you choose, and **Restore** brings it back. Removing
   the app deletes its notes, so save a backup first. The file is not encrypted.
+- **Share > Opachi** in another app (WhatsApp, Gmail, Files) sends it text, a link, or a PDF, Word, text or CSV file.
+  It shows what arrived and learns it only when you tap **Learn it**.
 - To update, install a newer app file over the old one; your notes stay. The app does not update itself from GitHub.
 
 To build it yourself (Android SDK, JDK 17+, Gradle 8.13+ and Python 3.13):
@@ -145,7 +147,7 @@ On Windows use `start.bat` / `start.bat --phone`. Or run it yourself:
   taught replies (up to 5,000 rows per file); other text is read as knowledge. Then run *Start training*,
   a *Study session*, a *Quiz*, or the standard scorecard.
 - **Teach** tab: teach one reply directly; browse the facts and replies it has learned.
-- **Brain** tab: statistics, web lookups on/off, forget replies, the scorecard.
+- **Brain** tab: statistics, web lookups on/off, forget replies, erase everything, the scorecard.
 
 It saves to `brain.json` (use `--brain` for another file), the same brain the terminal chat uses.
 The neural network's training happens on the device running the server, so the 3-million-parameter
@@ -216,6 +218,15 @@ When you type something, it:
 4. **Looks things up:** for a question it can't answer, it reads Wikipedia
    and tries again (if web lookups are on).
 5. **Asks you:** if it still doesn't know, you teach it.
+
+### Managing what it remembers
+- **Save:** tell it a fact, or "Remember that my flight to Goa is on 12 January". It can't remind you or set alarms.
+- **Change:** tell it the new fact. "My sister lives in Pune" replaces "My sister lives in Delhi", along with any answer
+  you liked that was built from the old one.
+- **Forget:** "Forget my flight to Goa". If several notes match, it lists them and deletes nothing until you say which
+  one, or "Forget everything about the car".
+- **See it all:** the **Teach** tab lists its notes, files and taught replies, each with a button to delete it.
+  **Brain > Erase everything** starts again. Deleting can't be undone, and a backup saved earlier still has the note.
 
 ### Everyday requests
 

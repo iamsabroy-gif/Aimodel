@@ -103,6 +103,8 @@ with open("notes.txt", "w") as f:
 adb("push", "notes.txt", notes)
 adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", "file://" + notes)
 
+with open("shared.txt", "w") as f:
+    f.write("The library closes at 6:30 pm.\n")
 with zipfile.ZipFile("letter.docx", "w") as z:
     z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
                "<w:body><w:p><w:r><w:t>The gym membership ends on 30 June 2027.</w:t></w:r></w:p></w:body></w:document>")
@@ -137,6 +139,34 @@ tap("(?i)^save$", last=True)
 time.sleep(4)
 wait("^Save a backup$")
 print("ok: backup saved")
+
+# Share > Opachi: text while it is open, then a file from the Files app
+adb("shell", "am", "start", "-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT",
+    "'The plumber is called Ravi.'", "-n", "app.opachi/.MainActivity")
+tap("^Learn it$")
+wait("^I've read the shared text and learned")
+say("Who is the plumber?", r"^The plumber is called Ravi")
+if SDK > 30:  # Android 11's file list ignores simulated touches, so it can't be held down there
+    adb("push", "shared.txt", "/sdcard/Download/shared.txt")
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW_DOWNLOADS")
+    x, y = wait(r"^shared\.txt$")[3]
+    adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "1200")
+    tap("^Share$")
+    tap("^Opachi$")
+    tap("^Learn it$")
+    wait(r"^I've read shared\.txt and learned")
+    say("When does the library close?", r"6:30 pm")
+picture("3b-shared")
+
+say("Remember that the gate code is 4471", "^Got it: The gate code is 4471")
+say("What is the gate code?", r"^The gate code is 4471")
+say("Forget the gate code", "^Forgotten: The gate code is 4471")
+tap("Teach$")
+tap("^Forget: The plumber is called Ravi", 60)
+time.sleep(2)
+assert not any("The plumber is called Ravi" in s[0] for s in screen()), "the note is still listed"
+picture("3c-notes")
+print("ok: a note was deleted from the list")
 
 adb("shell", "am", "force-stop", "app.opachi")
 launch()

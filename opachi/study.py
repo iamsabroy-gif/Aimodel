@@ -160,6 +160,10 @@ class StudyMixin:
         self._tfidf_cache = self._vector_cache = self._pretrained_cache = None
         self._names_cache = (-1, set())
         self._shelf_cache = None
+        # these are kept by size, and one sentence out and one in leaves the size the same
+        self._df_cache, self._topic_cache, self._vocab_cache = (0, Counter()), (-1, {}), (None, set())
+        self._quantities_cache = self._relations_cache = (None,)
+        self._values_key = None
 
     def _remove(self, entries: list[dict], shelve: bool) -> None:
         """Take sentences (and the facts built from them) out of what I know."""
@@ -510,6 +514,8 @@ class StudyMixin:
         entries = [self._known[g["text"]] for g in old if g["text"] in self._known]
         self._updated.extend(old)
         self._remove(entries, shelve=False)
+        if old:  # an answer you liked that was built from the old one is out of date too
+            self._drop_answers_from({g["text"] for g in old}, {rsn.state(g) for g in old})
 
     def _merge_taught_repeats(self) -> int:
         """Consolidate older brains with several spellings of the same lesson."""

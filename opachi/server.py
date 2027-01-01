@@ -51,13 +51,7 @@ class AppState:
         self.brain = brain
         self.online = online
         self.lock = threading.RLock()  # the model is not thread-safe: one operation at a time
-        self.model = LearningModel.load(brain)
-        sibling = os.path.join(os.path.dirname(os.path.abspath(brain)), "writer.npz")
-        if self.model.writer is None and os.path.exists(sibling):
-            try:
-                self.model.load_writer(sibling)
-            except (OSError, ValueError, KeyError):
-                pass
+        self._load()
         self.job = Job()
         self.updater = Updater(ROOT)
         self.restart = None  # set by main(): start the server again so new code is loaded
@@ -67,6 +61,15 @@ class AppState:
         # the switch in the app is remembered; --offline starts without lookups whatever it says
         self.online = bool(settings.get("online", online)) and online
         self._last_check = 0.0
+
+    def _load(self) -> None:
+        self.model = LearningModel.load(self.brain)
+        sibling = os.path.join(os.path.dirname(os.path.abspath(self.brain)), "writer.npz")
+        if self.model.writer is None and os.path.exists(sibling):
+            try:
+                self.model.load_writer(sibling)
+            except (OSError, ValueError, KeyError):
+                pass
 
     # -- updates
     def _read_settings(self) -> dict:
@@ -257,6 +260,42 @@ class AppState:
         with self.lock:
             return [{"prompt": m["prompt"], "response": m["response"]} for m in self.model.memories[-100:]][::-1]
 
+    def notes(self, about: str, limit: int = 200) -> dict:
+        """What it remembers from you, files and pages, newest first, for the list in the app."""
+        with self.lock:
+            found = self.model.notes(about)
+            return {"notes": found[:limit], "total": len(found), "sources": self.model.note_sources()}
+
+    def forget_note(self, text: str, source: str, whole_source: bool) -> int:
+        """Delete one note, or everything read from one file or page."""
+        with self.lock:
+            if whole_source:
+                n = self.model.forget_source(source)
+            else:
+                n = self.model.forget_entries([e for e in self.model.knowledge + self.model.shelf
+                                               if e["text"] == text and e["source"] == source])
+            self.save()
+        return n
+
+    def forget_taught(self, prompt: str, response: str) -> int:
+        with self.lock:
+            n = self.model.forget_taught(prompt, response)
+            self.save()
+        return n
+
+    def erase(self) -> None:
+        """Start again with an empty brain. A trained writer and the app's settings are kept."""
+        with self.lock:
+            if self.job.state["running"]:
+                raise ValueError("A task is still running. Wait for it to finish, then try again.")
+            base = os.path.splitext(self.brain)[0]
+            for path in (self.brain, base + ".neural.npz", base + ".eval.json"):
+                if os.path.exists(path):
+                    os.remove(path)
+            self._load()
+            self.save()
+            self.job.state.update(kind=None, result=None, error=None, message="")
+
     def forget(self, text: str) -> int:
         with self.lock:
             n = self.model.forget(text)
@@ -387,6 +426,8 @@ def make_handler(state: AppState, token: str | None):
                 return self._json(state.update_status(check=bool(mode), force=mode == "force"))
             if route == "/api/facts":
                 return self._json({"facts": state.facts((q.get("topic") or [""])[0])})
+            if route == "/api/notes":
+                return self._json(state.notes((q.get("about") or [""])[0]))
             if route == "/api/memories":
                 return self._json({"memories": state.memories()})
             self._json({"error": "not found"}, 404)
@@ -436,6 +477,17 @@ def make_handler(state: AppState, token: str | None):
                 if not text("text"):
                     raise ValueError("Say what to forget.")
                 return self._json({"forgot": state.forget(text("text"))})
+            if route == "/api/notes/delete":
+                if not text("source"):
+                    raise ValueError("Say which note to delete.")
+                return self._json({"forgot": state.forget_note(str(b.get("text", "")), str(b["source"]), b.get("all") is True)})
+            if route == "/api/memories/delete":
+                return self._json({"forgot": state.forget_taught(str(b.get("prompt", "")), str(b.get("response", "")))})
+            if route == "/api/erase":
+                if b.get("sure") is not True:
+                    raise ValueError("Confirm that everything should be erased.")
+                state.erase()
+                return self._json({"ok": True})
             if route == "/api/online":
                 state.set_online(bool(b.get("on")))
                 return self._json({"online": state.online})

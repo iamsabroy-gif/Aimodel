@@ -202,8 +202,10 @@ def members_question(text: str):
         return ("", rsn.head(" ".join(rest))) if rest and not any(w in rsn.BE for w in rest) else None
     if len(words) < 3 or words[0] not in ("which", "what"):
         return None
-    if words[1] in ("percentage", "percent", "proportion", "share", "fraction", "part", "amount", "number"):
-        return None  # "What percentage of the Earth is covered by water?" asks for an amount, not a list
+    if words[1] in ("percentage", "percent", "proportion", "share", "fraction", "part", "amount", "number",
+                    "time", "day", "date", "year"):
+        return None  # "What percentage of the Earth is covered by water?" asks for an amount, not a list;
+        # "What day is the bill due?" asks for a time
     be = next((i for i, w in enumerate(words) if w in rsn.BE), None)
     if be is None or be + 1 >= len(words) or be < 2:  # a category noun must come first
         return None
