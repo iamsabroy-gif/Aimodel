@@ -181,7 +181,7 @@ as the key. What you tell it there is remembered as in its own chat.
 
 On the phone, switch on **Brain > Use Opachi in other apps** and copy the address and key it shows. It is off at first, and
 a notification stays while it is on. Opachi also comes back after the phone restarts; some phones still close apps to save
-battery, so allow Opachi to run in the background in Android's battery settings. In MyHarness: **Settings > Accounts and keys > Your own server**, then pick *Opachi* as the model.
+battery, so allow Opachi to run in the background in Android's battery settings. In MyHarness: **Settings > Accounts and keys > Model services > Opachi** (version 1.0.92 or later), paste the key, then pick *opachi* as the model.
 Only the newest message is read, and a picture comes back as the text in it. Opachi doesn't use the other app's tools.
 You can also mark text in most apps and choose **Opachi** in the menu, to learn it, translate it or write a reply.
 
