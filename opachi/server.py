@@ -62,7 +62,10 @@ class AppState:
         self.updater = Updater(ROOT)
         self.restart = None  # set by main(): start the server again so new code is loaded
         self.settings_path = os.path.join(os.path.dirname(os.path.abspath(brain)), "aimodel_settings.json")  # name from before the rename
-        self.auto_update = self._read_settings().get("auto_update", True)
+        settings = self._read_settings()
+        self.auto_update = settings.get("auto_update", True)
+        # the switch in the app is remembered; --offline starts without lookups whatever it says
+        self.online = bool(settings.get("online", online)) and online
         self._last_check = 0.0
 
     # -- updates
@@ -76,8 +79,16 @@ class AppState:
 
     def set_auto_update(self, on: bool) -> None:
         self.auto_update = bool(on)
+        self._write_setting("auto_update", self.auto_update)
+
+    def set_online(self, on: bool) -> None:
+        """Remembered, so lookups you switched off stay off after a restart or an update."""
+        self.online = bool(on)
+        self._write_setting("online", self.online)
+
+    def _write_setting(self, name: str, value: bool) -> None:
         data = self._read_settings()
-        data["auto_update"] = self.auto_update
+        data[name] = value
         with open(self.settings_path, "w", encoding="utf-8") as f:
             json.dump(data, f)
 
@@ -426,7 +437,7 @@ def make_handler(state: AppState, token: str | None):
                     raise ValueError("Say what to forget.")
                 return self._json({"forgot": state.forget(text("text"))})
             if route == "/api/online":
-                state.online = bool(b.get("on"))
+                state.set_online(bool(b.get("on")))
                 return self._json({"online": state.online})
             if route == "/api/update/apply":
                 try:

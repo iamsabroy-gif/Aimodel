@@ -88,7 +88,20 @@ python -m opachi.train_writer --data writer_data --size small --device mps
 
 ## Run it on Android
 
-**Pydroid 3 (easiest):** install *Pydroid 3* from the Play Store, then
+**The Opachi app (easiest).** One file to install, nothing else needed: the model runs inside the app, on the phone
+(Android 7 or newer, 64-bit). Open the `.apk` file on the phone and allow the install when Android asks.
+
+- Your notes stay on the phone. Web lookups start **off**; switch them on in **Brain** if you want them.
+- **Brain > Save a backup** writes everything it knows to one file you choose, and **Restore** brings it back. Removing
+  the app deletes its notes, so save a backup first. The file is not encrypted.
+- To update, install a newer app file over the old one; your notes stay. The app does not update itself from GitHub.
+
+To build it yourself (Android SDK, JDK 17+, Gradle 8.13+ and Python 3.13):
+`cd android && gradle assembleRelease -Pabi=arm64-v8a`. Set `OPACHI_KEYSTORE` and `OPACHI_KEY_PASSWORD` to sign it with
+your own key (alias `opachi`). Android only installs an update signed with the same key as the app it replaces, so keep
+that key safe and never commit it. Raise `versionCode` in `android/app/build.gradle` for each new version.
+
+**Pydroid 3:** install *Pydroid 3* from the Play Store, then
 Menu → Pip → install `numpy`. Download this repo as a ZIP (Code → Download
 ZIP), unzip it, open `run.py` in Pydroid and press ▶.
 
@@ -126,8 +139,8 @@ On Windows use `start.bat` / `start.bat --phone`. Or run it yourself:
   such as `http://192.168.1.20:8765/?token=...`. Open it on the phone (same Wi-Fi). Anyone with that link
   can use and teach your model, so keep it to a network you trust. (Add to Home screen needs HTTPS or
   `localhost` to install as an app; over plain Wi-Fi it still works as a normal web page.)
-- **Chat** tab: talk to it; 👍/👎 teach it what you like (👎 lets you type a better answer); *Why?* shows its reasoning.
-- **Train** tab: pick dataset files (`.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.jsonl`), paste text, or give a web link.
+- **Chat** tab: talk to it; tap the paper clip to give it a file and ask about it right away; 👍/👎 teach it what you like (👎 lets you type a better answer); *Why?* shows its reasoning.
+- **Train** tab: pick dataset files (`.txt`, `.md`, `.docx`, `.pdf`, `.csv`, `.tsv`, `.json`, `.jsonl`), paste text, or give a web link.
   Files with question/answer columns (`question`/`answer`, `prompt`/`response`, `instruction`/`output`...) become
   taught replies (up to 5,000 rows per file); other text is read as knowledge. Then run *Start training*,
   a *Study session*, a *Quiz*, or the standard scorecard.
