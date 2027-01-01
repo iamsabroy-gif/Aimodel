@@ -4,13 +4,17 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -26,12 +30,19 @@ import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Shows Opachi's own pages, served by the Python model running inside this app (opachi/phone.py). */
 public class MainActivity extends Activity {
@@ -69,6 +80,109 @@ public class MainActivity extends Activity {
         });
         setContentView(frame);
         work(() -> open(phone().callAttr("start", folder(), version()).toString()));
+        // not again when Android rebuilds the screen or it is reopened from the recent apps
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            takeIn(getIntent());
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeIn(intent);
+    }
+
+    // ---- "Share > Opachi" in another app
+    private static final int MOST_BYTES = 18_000_000;  // the page's own limit for a file
+    private final List<JSONObject> shared = new ArrayList<>();  // waiting for the page to ask for them
+    private int sharedCount;
+
+    /** Copy what was shared while we may still read it, then let the page ask whether to learn it. */
+    private void takeIn(Intent intent) {
+        String action = intent.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
+        new Thread(() -> {
+            List<Uri> files = new ArrayList<>();
+            try {
+                if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                    List<Uri> all = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                    if (all != null) files.addAll(all);
+                } else if (intent.getParcelableExtra(Intent.EXTRA_STREAM) != null) {
+                    files.add(intent.getParcelableExtra(Intent.EXTRA_STREAM));
+                }
+            } catch (ClassCastException e) {
+                files.clear();
+            }
+            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (files.isEmpty() && text != null && text.toString().trim().length() > 0) {
+                offer("text", text.toString().trim(), -1, null);
+            }
+            for (Uri file : files) takeInFile(file);
+            runOnUiThread(() -> {
+                // if you had been typing, the keyboard would come back over the buttons
+                ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(web.getWindowToken(), 0);
+                web.evaluateJavascript("window.opachiShared && opachiShared()", null);
+            });
+        }).start();
+    }
+
+    private void takeInFile(Uri file) {
+        // only what the other app handed over: a file:// address could point at this app's own notes
+        if (file == null || !"content".equals(file.getScheme())) {
+            offer("error", "That file can't be opened.", -1, null);
+            return;
+        }
+        String name = "shared file";
+        try (Cursor row = getContentResolver().query(file, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (row != null && row.moveToFirst() && row.getString(0) != null) name = new File(row.getString(0)).getName();
+        } catch (RuntimeException e) {
+            android.util.Log.w("Opachi", "no name for a shared file", e);
+        }
+        int id;
+        synchronized (shared) {
+            id = sharedCount++;
+        }
+        File copy = sharedCopy(id);
+        try {
+            InputStream in = getContentResolver().openInputStream(file);
+            if (in == null) throw new IOException("nothing to read");
+            long size = 0;
+            try (InputStream from = in; OutputStream to = new FileOutputStream(copy)) {
+                byte[] part = new byte[65536];
+                for (int n; (n = from.read(part)) > 0; ) {
+                    size += n;
+                    if (size > MOST_BYTES) break;
+                    to.write(part, 0, n);
+                }
+            }
+            if (size > MOST_BYTES) {
+                copy.delete();
+                offer("error", name + " is too big (the limit is 18 MB).", -1, null);
+            } else {
+                offer(null, null, id, name);
+            }
+        } catch (IOException | RuntimeException e) {
+            copy.delete();
+            android.util.Log.w("Opachi", "can't read a shared file", e);
+            offer("error", name + " can't be opened.", -1, null);
+        }
+    }
+
+    private File sharedCopy(int id) {
+        return new File(getCacheDir(), "shared-" + id);
+    }
+
+    private void offer(String key, String value, int id, String name) {
+        JSONObject one = new JSONObject();
+        try {
+            if (key != null) one.put(key, value);
+            if (name != null) one.put("name", name).put("id", id);
+        } catch (JSONException e) {
+            return;
+        }
+        synchronized (shared) {
+            shared.add(one);
+        }
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -117,6 +231,36 @@ public class MainActivity extends Activity {
 
     /** What the page may ask the app to do. */
     private class Page {
+        /** What was shared and not shown yet, as JSON: [{"text"}, {"name", "id"}, {"error"}]. */
+        @JavascriptInterface
+        public String takeShared() {
+            synchronized (shared) {
+                String all = new JSONArray(shared).toString();
+                shared.clear();
+                return all;
+            }
+        }
+
+        /** One shared file's contents, once. */
+        @JavascriptInterface
+        public String sharedFile(int id) {
+            File copy = sharedCopy(id);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try {
+                MainActivity.copy(new FileInputStream(copy), bytes);
+            } catch (IOException e) {
+                return "";
+            } finally {
+                copy.delete();
+            }
+            return Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+        }
+
+        @JavascriptInterface
+        public void dropShared(int id) {
+            sharedCopy(id).delete();
+        }
+
         @JavascriptInterface
         public void backup() {
             runOnUiThread(() -> launch(new Intent(Intent.ACTION_CREATE_DOCUMENT)

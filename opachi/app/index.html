@@ -67,6 +67,8 @@ dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:1
 dt{color:var(--dim)}dd{margin:0;text-align:right;word-break:break-word}
 ul.list{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
 ul.list li{padding:8px 0;border-top:1px solid var(--line)}
+ul.list li.item{display:flex;gap:10px;align-items:center}ul.list li.item>div{flex:1;min-width:0;overflow-wrap:anywhere}
+ul.list li.item button{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);font-size:15px}
 ul.list small{color:var(--dim);display:block}
 pre{white-space:pre-wrap;font-size:12px;background:var(--panel2);padding:10px;border-radius:12px;overflow-x:auto}
 label.sw{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
@@ -136,8 +138,10 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
       <div class="note" id="teachOut" style="margin-top:8px"></div>
     </div>
     <div class="card">
-      <h2>What it knows</h2>
-      <div class="row"><input id="topic" placeholder="Search facts (e.g. cat)"><button class="secondary" id="factBtn" style="flex:none">Facts</button><button class="secondary" id="memBtn" style="flex:none">Taught</button></div>
+      <h2>What it remembers</h2>
+      <p>Everything you told it or gave it. Tap ✕ to make it forget. In the chat you can also say “Forget my flight to Goa”.</p>
+      <div class="row"><input id="topic" placeholder="Search (e.g. car)" enterkeyhint="search"></div>
+      <div class="row"><button class="secondary" id="noteBtn">Notes</button><button class="secondary" id="srcBtn">Files</button><button class="secondary" id="memBtn">Replies</button></div>
       <ul class="list" id="knowOut"></ul>
     </div>
   </section>
@@ -167,6 +171,12 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
       <div class="note">Pretrained word meanings (GloVe, 30,000 words, 3 MB). Helps it match questions to sentences that use different words.</div>
       <div class="row"><input id="forgetText" placeholder="Forget replies about…"><button class="secondary" id="forgetBtn" style="flex:none">Forget</button></div>
       <div class="note" id="forgetOut"></div>
+    </div>
+    <div class="card">
+      <h2>Erase everything</h2>
+      <div class="note">Deletes every note, file and reply it has learned. This can't be undone.</div>
+      <div class="row"><button class="secondary err" id="eraseBtn">Erase everything</button></div>
+      <div class="note" id="eraseOut"></div>
     </div>
     <pre id="report" hidden></pre>
   </section>
@@ -207,10 +217,16 @@ document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
   document.querySelectorAll("#tabs button, main section").forEach((e) => e.classList.remove("on"));
   b.classList.add("on"); $(b.dataset.t).classList.add("on");
   if (b.dataset.t === "brain") refresh();
+  if (b.dataset.t === "teach") know(shownKind).catch(() => {});
 });
 
 // ---- chat
 const log = $("log");
+// keep the newest message in view when the keyboard opens or the phone is turned
+let atEnd = true;
+log.addEventListener("scroll", () => { if (log.clientHeight === log.lastHeight) atEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 40; });
+addEventListener("resize", () => { log.lastHeight = log.clientHeight; if (atEnd) log.scrollTop = log.scrollHeight; });
+log.lastHeight = log.clientHeight;
 function add(cls, html) {
   const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html;
   log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
@@ -228,7 +244,7 @@ $("compose").onsubmit = async (e) => {
       wait.querySelector("#tn").onclick = () => { $("tq").value = text; $("ta").value = ""; document.querySelector('[data-t=teach]').click(); $("ta").focus(); };
     } else {
       let html = esc(r.reply);
-      if (r.source !== "smalltalk" && r.source !== "noted" && r.source !== "calculation") html += `<div class="meta">confidence ${r.confidence}</div>`;
+      if (r.source !== "smalltalk" && r.source !== "noted" && r.source !== "calculation" && r.source !== "notebook" && r.source !== "clock") html += `<div class="meta">confidence ${r.confidence}</div>`;
       else html += `<div class="meta"></div>`;
       wait.innerHTML = html;
       const meta = wait.querySelector(".meta");
@@ -300,8 +316,11 @@ async function learnFile(f) {  // reads one file to the end; returns what was le
   const bytes = new Uint8Array(await f.arrayBuffer());
   if (!bytes.length) throw new Error("That file is empty.");
   let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return learnData({name: f.name, base64: btoa(bin)});
+}
+async function learnData(body) {
   for (let tries = 0; ; tries++) {  // wait a while for a task that is already running
-    const r = await api("/api/dataset", {name: f.name, base64: btoa(bin)});
+    const r = await api("/api/dataset", body);
     if (r.started !== false) break;
     if (tries >= 60) throw new Error("Another task is still running. Try again when it has finished.");
     await pause(1000);
@@ -325,24 +344,45 @@ $("file").onchange = async (e) => {
     }
   }
 };
+async function readInChat(name, learn) {  // says in the conversation what it learned, or why it couldn't
+  const wait = add("ai", "Reading " + esc(name) + "…");
+  try {
+    const r = await learn();
+    const parts = [];
+    if (r.sentences) parts.push(r.sentences + (r.sentences === 1 ? " sentence" : " sentences"));
+    if (r.answers) parts.push(r.answers + (r.answers === 1 ? " answer" : " answers"));
+    wait.textContent = parts.length ? `I've read ${name} and learned ${parts.join(" and ")}. Ask me about it.`
+      : `I've read ${name}, but found nothing new to learn. I learn best from full sentences, one fact in each.`;
+  } catch (err) { wait.innerHTML = "<span class='err'>" + esc(err.message) + "</span>"; }
+  log.scrollTop = log.scrollHeight;
+}
 $("attach").onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = "";
   $("attachLabel").classList.add("busy");
-  for (const f of files) {
-    add("me", "📎 " + esc(f.name));
-    const wait = add("ai", "Reading " + esc(f.name) + "…");
-    try {
-      const r = await learnFile(f);
-      const parts = [];
-      if (r.sentences) parts.push(r.sentences + (r.sentences === 1 ? " sentence" : " sentences"));
-      if (r.answers) parts.push(r.answers + (r.answers === 1 ? " answer" : " answers"));
-      wait.textContent = parts.length ? `I've read ${f.name} and learned ${parts.join(" and ")}. Ask me about it.`
-        : `I've read ${f.name}, but found nothing new to learn. I learn best from full sentences, one fact in each.`;
-    } catch (err) { wait.innerHTML = "<span class='err'>" + esc(err.message) + "</span>"; }
-    log.scrollTop = log.scrollHeight;
-  }
+  for (const f of files) { add("me", "📎 " + esc(f.name)); await readInChat(f.name, () => learnFile(f)); }
   $("attachLabel").classList.remove("busy");
 };
+// ---- "Share > Opachi" from another app. Nothing is learned until you say so here.
+function showShared() {
+  let items = [];
+  try { items = JSON.parse(OpachiPhone.takeShared()); } catch (e) { return; }
+  if (!items.length) return;
+  document.querySelector("[data-t=chat]").click();
+  if (document.activeElement) document.activeElement.blur();  // or the keyboard comes back over the buttons
+  for (const it of items) {
+    if (it.error) { add("ai", "<span class='err'>" + esc(it.error) + "</span>"); continue; }
+    const link = it.text && it.text.length < 300 && (it.text.match(/https?:\/\/\S+/) || [])[0];
+    const name = it.name || (link ? link : "the shared text");
+    const card = add("ai", `<b>Shared with Opachi</b>\n${esc(it.name ? "📎 " + it.name : it.text.length > 400 ? it.text.slice(0, 400) + "…" : it.text)}<div class="meta"></div>`);
+    const meta = card.querySelector(".meta");
+    const choice = (label, fn) => { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { meta.remove(); fn(); }; meta.appendChild(b); };
+    if (link) choice("Read the page", () => readInChat(name, () => learnData({url: link})));
+    choice(link ? "Learn the text" : "Learn it", () => readInChat(it.name || "the shared text", () => it.name
+      ? learnData({name: it.name, base64: OpachiPhone.sharedFile(it.id)}) : learnData({name: "shared text", text: it.text})));
+    choice("Not now", () => { if (it.id != null) OpachiPhone.dropShared(it.id); card.remove(); });
+    log.scrollTop = log.scrollHeight;  // now that its buttons are there
+  }
+}
 $("attachLabel").onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("attach").click(); } };
 $("addPaste").onclick = () => { const t = $("paste").value.trim(); if (t) { start("/api/dataset", {name: "pasted text", text: t}); $("paste").value = ""; } };
 $("addUrl").onclick = () => { const u = $("url").value.trim(); if (u) { start("/api/dataset", {url: u}); $("url").value = ""; } };
@@ -367,14 +407,44 @@ $("teachBtn").onclick = async () => {
     $("teachOut").className = "note ok"; $("teachOut").textContent = r.message; $("tq").value = $("ta").value = ""; refresh();
   } catch (e) { $("teachOut").className = "note err"; $("teachOut").textContent = e.message; }
 };
-async function know(kind) {
-  const r = await api(kind === "facts" ? "/api/facts?topic=" + encodeURIComponent($("topic").value) : "/api/memories");
-  const items = kind === "facts" ? r.facts.map((f) => `<li>${esc(f)}</li>`) :
-    r.memories.map((m) => `<li>${esc(m.prompt)}<small>→ ${esc(m.response)}</small></li>`);
-  $("knowOut").innerHTML = items.join("") || "<li>Nothing yet.</li>";
+let shownKind = "notes";
+function item(text, small, label, ask, remove) {  // one line of the list with its delete button
+  const li = document.createElement("li"); li.className = "item";
+  li.innerHTML = `<div>${esc(text)}<small>${esc(small)}</small></div>`;
+  const b = document.createElement("button"); b.textContent = "✕"; b.setAttribute("aria-label", label);
+  b.onclick = async () => {
+    if (ask && !confirm(ask)) return;
+    b.disabled = true;
+    try { await remove(); await know(shownKind); refresh(); } catch (e) { b.disabled = false; alert(e.message); }
+  };
+  li.appendChild(b); return li;
 }
-$("factBtn").onclick = () => know("facts").catch((e) => alert(e.message));
-$("memBtn").onclick = () => know("mem").catch((e) => alert(e.message));
+const sourceName = (s) => s === "you said" ? "you told me" : s;
+async function know(kind) {
+  shownKind = kind;
+  const out = $("knowOut"), about = $("topic").value.trim(), items = [];
+  if (kind === "replies") {
+    const r = await api("/api/memories");
+    for (const m of r.memories) if (!about || (m.prompt + " " + m.response).toLowerCase().includes(about.toLowerCase()))
+      items.push(item(m.prompt, "→ " + m.response, "Forget this reply", "", () => api("/api/memories/delete", m)));
+  } else {
+    const r = await api("/api/notes?about=" + encodeURIComponent(kind === "notes" ? about : ""));
+    if (kind === "notes") {
+      for (const n of r.notes) items.push(item(n.shown, sourceName(n.source), "Forget: " + n.shown, "", () => api("/api/notes/delete", n)));
+      if (r.total > r.notes.length) { const li = document.createElement("li"); li.textContent = `…and ${r.total - r.notes.length} more. Search to find them.`; items.push(li); }
+    } else for (const s of r.sources) if (s.source !== "you said")
+      items.push(item(s.source, s.count + (s.count === 1 ? " sentence" : " sentences"), "Forget everything from " + s.source,
+        `Forget everything from ${s.source}?`, () => api("/api/notes/delete", {source: s.source, all: true})));
+  }
+  out.innerHTML = items.length ? "" : "<li>Nothing here.</li>"; items.forEach((i) => out.appendChild(i));
+}
+for (const [id, kind] of [["noteBtn", "notes"], ["srcBtn", "files"], ["memBtn", "replies"]]) $(id).onclick = () => know(kind).catch((e) => alert(e.message));
+$("topic").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); know(shownKind).catch((x) => alert(x.message)); } };
+$("eraseBtn").onclick = async () => {
+  if (!confirm("Erase everything Opachi has learned? This can't be undone." + (window.OpachiPhone ? " Save a backup first if you may want it back." : ""))) return;
+  try { await api("/api/erase", {sure: true}); $("eraseOut").textContent = "Everything was erased."; log.innerHTML = ""; $("knowOut").innerHTML = ""; refresh(); }
+  catch (e) { $("eraseOut").textContent = e.message; }
+};
 
 // ---- brain
 async function refresh() {
@@ -473,6 +543,7 @@ setTimeout(() => checkUpdate(true), 1500);
 
 if (window.OpachiPhone) {  // inside the Android app
   $("backupCard").hidden = false;
+  window.opachiShared = showShared; showShared();
   $("backupBtn").onclick = () => OpachiPhone.backup();
   $("restoreBtn").onclick = () => { if (confirm("Replace everything Opachi knows now with the backup?")) OpachiPhone.restore(); };
 } else if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

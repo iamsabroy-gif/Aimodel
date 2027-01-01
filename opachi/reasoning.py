@@ -248,6 +248,8 @@ def flip_person(text: str) -> str:
     def swap(m):
         word = m.group(0)
         new = _FLIP.get(word.lower())
+        if word.lower() == "am" and re.search(r"[\d.:]\s*$", text[:m.start()]):
+            return word  # "opens at 9 am" is a time
         if new is None:
             return word
         return new.capitalize() if word[0].isupper() and word != "I" else new

@@ -13,7 +13,10 @@ import re
 _MONTHS = r"january|february|march|april|may|june|july|august|september|october|november|december"
 _TIME = re.compile(r"\b\d{3,4}s?\b|\b(" + _MONTHS + r")\b|\bcentur(y|ies)\b|\b\d{1,2}(st|nd|rd|th)\b|"
                    r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|"
-                   r"night|noon|spring|summer|autumn|winter|ancient|medieval|decade|era|age)\b|\b\d{1,2}\s*(am|pm)\b", re.I)
+                   r"night|noon|spring|summer|autumn|winter|ancient|medieval|decade|era|age)\b|\b\d{1,2}\s*(am|pm)\b|"
+                   r"\b\d{1,2}:\d\d\b|\b(every|each) (\w+ )?(day|week|fortnight|month|quarter|year|weekday|weekend)s?\b|"
+                   r"\b(daily|weekly|fortnightly|monthly|quarterly|yearly|annually)\b|"
+                   r"\b(first|second|third|fourth|last) (working )?(day|week|weekend) of\b", re.I)
 _NUMBER = re.compile(r"\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|"
                      r"fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred|thousand|"
                      r"million|billion|dozen|half|double|single|pair)\b", re.I)

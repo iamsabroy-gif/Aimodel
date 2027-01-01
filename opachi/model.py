@@ -62,6 +62,7 @@ from .understand import (check_claim, common_question, family, in_common, member
 from .vectors import PretrainedVectors
 from .writer import WriterMixin
 from .everyday import EverydayMixin
+from .notebook import NotebookMixin
 
 _WORD_RE = re.compile(r"\S+")
 
@@ -103,11 +104,23 @@ _OLD_AGE = re.compile(r"\b(years?|centuries|decades|mya|billion|million)\b[^.;]{
                       r"\b(formed|founded|built|born|established|created|began|started|dates? (back )?(to|from)|dated)\b"
                       r"[^.;]{0,40}\d|\bfor\s+(?:about|around|nearly|over|more than|almost)?\s*\d[\d,.]*\s*(?:years|centuries|millennia)\b", re.I)
 _MANNER = re.compile(r"\b(by|through|via|using)\s+\w+ing\b", re.I)  # "by gathering", "through regurgitation"
-_WHEN = re.compile(r"^\W*(when|what year|in what year)\b", re.I)
+_WHEN = re.compile(r"^\W*(when|what year|in what year|(?:at |on )?what (?:time|day|date)(?= (?:is|are|was|were|do|does|did|will)\b))\b", re.I)
+_WHAT_TIME = re.compile(r"^\W*(?:at |on )?what (time|day|date) (?=(?:is|are|was|were|do|does|did|will)\b)", re.I)
+# the hour something happens, for "What time ...?"
+_HOUR = re.compile(r"\b\d{1,2}(?:[:.]\d\d)?\s*(?:am|pm|a\.m|p\.m|o['’]clock)\b|\b\d{1,2}:\d\d\b|\b(?:noon|midnight|midday|sunrise|sunset)\b|"
+                   r"\b(?:at|by|from|until|till|around|before|after)\s+(?:about\s+)?(?:half\s+past\s+|(?:a\s+)?quarter\s+(?:past|to)\s+)?"
+                   r"(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
+                   r"(?=\s*(?:$|[.,;!]|and\b|to\b|until\b|till\b|sharp\b|on\b|in\s+the\b|every\b|each\b|at\s+night\b))", re.I)
 _DATE = re.compile(r"\b\d{3,4}\b|\b(january|february|march|april|may|june|july|august|september|october|november|"
                    r"december|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|noon|"
                    r"today|tomorrow|yesterday|spring|summer|autumn|fall|winter)\b|\b\d{1,2}(st|nd|rd|th)\s+century\b|"
-                   r"\bcentur(y|ies)\b|\b\d{1,2}\s*(am|pm)\b", re.I)
+                   r"\bcentur(y|ies)\b|\b\d{1,2}\s*(am|pm)\b|\b\d{1,2}:\d\d\b|"
+                   # things that repeat: "on the 5th of every month", "every two weeks", "quarterly"
+                   r"\b(?:on|by|before|after|until|till|from)\s+the\s+\d{1,2}(?:st|nd|rd|th)\b(?!\s+(?:floor|street|avenue|place))|"
+                   r"\b(?:every|each)\s+(?:\w+\s+)?(?:day|week|fortnight|month|quarter|year|weekday|weekend)s?\b|"
+                   r"\b(?:daily|weekly|fortnightly|monthly|quarterly|yearly|annually)\b|"
+                   r"\b(?:first|second|third|fourth|last)\s+(?:working\s+)?(?:day|week|weekend)\s+of\b|"
+                   r"\b(?:start|end|middle|beginning)\s+of\s+(?:the|every|each)\s+(?:week|month|quarter|year)\b", re.I)
 _WEIGHT_UNITS = re.compile(r"\d[\d,.]*\s*(kg|g|lb|t|tonnes?|tons?|kilograms?|pounds?)\b", re.I)
 _LENGTH_UNITS = re.compile(r"\d[\d,.]*\s*(?:square\s+|cubic\s+|sq\s+)?(m|km|cm|mm|ft|mi|metres?|meters?|kilomet(?:re|er)s?|miles?|feet|foot|inch(?:es)?)\b",
                            re.I)
@@ -151,6 +164,9 @@ def _has_dimension(text: str, stems: set[str]) -> bool:
 
 def _amount_pattern(text: str):
     """What an answer to "How old/tall/heavy/many...?" has to contain."""
+    hour = _WHAT_TIME.match(text)
+    if hour and hour.group(1).lower() == "time":
+        return _HOUR
     if _WHEN.match(text):
         return _DATE
     m = re.match(r"^\W*how\s+(\w+)", text, re.I)
@@ -188,7 +204,7 @@ FIT_SCORE = 0.0
 RANK_SCALE = 4.0  # a learned score's units are about this many times the hand-made score's
 
 
-class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
+class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, NotebookMixin):
     # When the network knows this many words, it is rebuilt with bigger vectors.
     GROWTH = ((8000, 96), (30000, 160))
 
@@ -334,6 +350,15 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         if learn:
             self.observe(text)
             self._note_interest(text)
+        told = None
+        if learn and not self._exact_memory(text):
+            told = self.told_to_remember(text)  # "Remember that my dentist is Dr Mehta": keep what follows
+            text = told or self.asked_to_recall(text) or text
+            handled = None if told else self.notebook_reply(text)
+            if handled is not None:
+                self.last_query, self.last_reply, self.last_source = text, handled, "notebook"
+                self.last_match, self.last_trace = None, []
+                return handled, 1.0
         self.last_query, self.last_reply, self.last_source = text, None, None
         self.last_match, self.last_trace = None, []
         # "Where was she born?" after "Who was Marie Curie?": spell out who "she" is
@@ -344,7 +369,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         request = self.everyday_kind(text)  # "Summarise ...", "Compare A and B", "Explain X"
 
         exact = self._exact_memory(text)
-        ranked = [exact] if exact else self.rank(text)
+        ranked = [] if told else [exact] if exact else self.rank(text)
         best = ranked[0][0] if ranked else 0.0
         # Greetings ("Hi, how are you?"). Replies you taught me always win over built-in ones.
         talk = None if exact or (ranked and best >= self.threshold) else self._small_talk(text)
@@ -386,7 +411,12 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         elif not looks_like_question(text) and not request:
             self._updated = []
             noted = (self._learn_name(text) or self.note(text)) if learn else []
-            if noted:
+            kept = self._keep_as_said(text) if told and not noted else []
+            if kept:
+                self.last_reply = "Got it: " + " ".join(rsn.sentence(rsn.flip_person(s)) for s in kept)
+                self.last_source, best = "noted", 1.0
+                self.last_trace = [{"kind": "evidence", "text": s, "source": "you said"} for s in kept]
+            elif noted:
                 self.last_reply = "Got it: " + " ".join(rsn.state(f) for f in noted)
                 if any(" ".join(f["subj"].lower().split()) == "my name" for f in noted):
                     self.last_reply += " Nice to meet you!"
@@ -461,7 +491,10 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
             self._grade_trace(good)  # and strengthen/weaken what the answer was built from
             self._rate_last(good)    # and remember the rating to train the writer
             if good:  # a good researched answer becomes a trusted memory
+                before = len(self.memories)
                 self.learn(self.last_query, self.last_reply)
+                if len(self.memories) > before:  # so it goes when the notes behind it change
+                    self.memories[-1]["from"] = sorted({t.get("sentence") or t["text"] for t in self.last_trace})
                 self.last_match = next(i for i, m in enumerate(self.memories)
                                        if self._prompt_key(m["prompt"]) == self._prompt_key(self.last_query)
                                        and m["response"] == self.last_reply)
@@ -744,7 +777,8 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         return self._expand_cache[word]
 
     def _wanted(self, text: str) -> dict[str, set[str]]:
-        words = keywords(text) or tokenize(text)
+        asked = _WHAT_TIME.sub("when ", text)  # "What day is it due?": the note needn't say "day"
+        words = keywords(asked) or tokenize(asked)
         wanted = {stem(w): self._expand(w) for w in words}
         if _DID.search(text):  # "When did she die?" is answered by "... died ...", "What did he win?" by "won"
             for w in words:
@@ -792,7 +826,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         if full:  # "Marie Curie died ..." is about Marie Curie; "Pierre Curie died ..." is not
             about = re.compile(r"^(the |a |an )?%s\b" % re.escape(re.sub(r"^(?i:the|a|an)\s+", "", full[0])), re.I)
 
-        quantity = bool(_QUANTITY.search(text))
+        quantity = bool(_QUANTITY.search(text) or _WHAT_TIME.match(text))
         amount = _amount_pattern(text)
         content = {w for w in wanted if w not in WEAK_WORDS}
         where = bool(re.match(r"^\W*where\b", text, re.I))
@@ -928,7 +962,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin):
         if not wanted or not self.facts:
             return [], 0.0
         personal = bool(rsn.PERSONAL & set(tokenize(text)))
-        quantity = bool(_QUANTITY.search(text))
+        quantity = bool(_QUANTITY.search(text) or _WHAT_TIME.match(text))
         amount = _amount_pattern(text)
         cands = []
         for f in self.facts:
