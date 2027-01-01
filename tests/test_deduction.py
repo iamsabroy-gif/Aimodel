@@ -119,5 +119,35 @@ class TestAmountsAndDates(unittest.TestCase):
         self.assertTrue(d.answer("Who is the tallest?")[0].startswith("P0 "))
 
 
+class TestKinds(unittest.TestCase):
+    """"Is India a fruit?" once got sentences about a war and about sugar."""
+
+    def setUp(self):
+        self.m = LearningModel(seed=0)
+        self.m.add_document(
+            "India is a country. India is in Asia. Asia is the largest continent in the world. Goa is a state in India. The Federated States of Micronesia is a country. "
+            "South Africa is a country. Asia is larger than Africa. The capital of France is Paris. The Sun is a star. Gold is a chemical element. Singapore is a country. "
+            "India and Pakistan went to war over the area. Fructose is the sugar that is in fruits. The war was one of the deadliest wars in history. "
+            "My dog is called Rex. Rex is a dog. Ravi is my brother. Mercury is a chemical element. Apple is a company.", "notes")
+
+    def test_one_kind_rules_out_another(self):
+        for q, want in (("Is India a fruit?", "No. India is a country, not a fruit."), ("is india a fruit", "No. India is a country, not a fruit."),
+                        ("Is Goa a country?", "No. Goa is a state, not a country."), ("Is Paris an animal?", "No. Paris is a city, not an animal."),
+                        ("Is the Sun a planet?", "No. The Sun is a star, not a planet."), ("Is Rex a country?", "No. Rex is a dog, not a country."),
+                        ("Is Ravi a fruit?", "No. Ravi is a person, not a fruit."), ("Is India a fruit or a country?", "India is a country, not a fruit.")):
+            self.assertEqual(ask(self.m, q), want)
+
+    def test_no_false_yes_through_a_name_or_a_place(self):
+        for q in ("Is India a continent?", "Is Africa a country?", "Is Asia a country?", "Is Goa a country?"):
+            self.assertNotRegex(ask(self.m, q) or "", "^(Yes|Probably yes)", q)
+
+    def test_what_may_go_together_is_left_open(self):
+        for q in ("Is Singapore a city?", "Is Mercury a planet?", "Is Apple a fruit?", "Is Ravi a doctor?"):
+            self.assertNotRegex(ask(self.m, q) or "", r"^(Yes|Probably yes|No\.)", q)
+
+    def test_says_only_what_is_about_the_thing_asked(self):
+        self.assertNotRegex(ask(self.m, "Is India a democracy?") or "", "(?i)fructose|deadliest")
+
+
 if __name__ == "__main__":
     unittest.main()

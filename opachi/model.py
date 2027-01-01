@@ -1035,6 +1035,8 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
                         [{"kind": "fact", "text": rsn.state(denied), "source": denied["source"],
                           "sentence": denied["text"]}])
             path = rsn.isa_chain(self.facts, a, b)
+            if path and rsn.another_place(text, path[0]["subj"]):
+                path = None  # "South Africa is a country" says nothing about Africa
             if path:
                 links = [rsn.state(f).rstrip(".") for f in path]
                 steps = [{"kind": "fact", "text": rsn.state(f), "source": f["source"],
@@ -1214,6 +1216,15 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
                 parts, steps = [self._rephrase(fitting[0])], [fitting[0]]
                 confidence = max(confidence, evidence[1])
         if kind == "yesno":
+            about = self._asked_about(text)
+            if about:  # only what was asked about: "Is India a fruit?" is no reason to talk about sugar or wars
+                near = [(p, s) for p, s in zip(parts, [t for t in steps if t["kind"] != "inference"])
+                        if about.search(s.get("sentence") or s["text"])]
+                if not near:
+                    return None
+                steps = [s for _, s in near]
+                parts = [rsn.sentence(re.sub(r"^(?:On top of that, |In addition, |Also, )", "", near[0][0]))]
+                steps = steps[:1]
             parts.insert(0, "I can't prove a yes or no from what I know, but here's what I found:")
             confidence *= 0.8
         if evidence is not None:  # keep what the feedback network needs to learn from
@@ -1222,6 +1233,15 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
                 if step.get("sentence") in features:
                     step["features"] = features[step["sentence"]]
         return " ".join(parts), confidence, steps
+
+    @staticmethod
+    def _asked_about(text: str):
+        """What an "Is X a Y?" question is about, as something to look for at the start of a sentence."""
+        m = re.match(r"^\W*(?:is|are|was|were)\s+(?:(?:the|an?|my|our)\s+)?(.+?)\s+an?\s+[\w -]+\W*$", text, re.I)
+        if not m or len(m[1].split()) > 4:
+            return None
+        name = re.escape(re.sub(r"(?<=[a-z]{3})s$", "", m[1]))
+        return re.compile(rf"^(?:(?:the|an?|my|our|your)\s+)?(?:\w+\s+)?{name}\w{{0,2}}\b", re.I)
 
     @staticmethod
     def _holds(text: str, proof) -> bool:
@@ -1254,7 +1274,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
             return None
         for entry in self.knowledge:
             for clause in re.split(r";|,\s+(?:and|but|though|although|while|whereas)\s+", rsn.clean(entry["text"])):
-                if ((says_so(text, clause) or describes(text, clause)) and not _DENIES.search(clause) and not unreal(entry["text"], text)
+                if (not rsn.another_place(text, clause) and (says_so(text, clause) or describes(text, clause)) and not _DENIES.search(clause) and not unreal(entry["text"], text)
                         and len(clause.split()) <= 30):
                     step = {"kind": "evidence", "text": entry["text"], "source": entry["source"],
                             "sentence": entry["text"]}
@@ -1372,7 +1392,7 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
     def _deduction(self) -> Deduction:
         key = (len(self.knowledge), datetime.date.today())
         if getattr(self, "_deduction_cache", (None,))[0] != key:
-            self._deduction_cache = (key, Deduction([{"text": k["text"], "source": k["source"]} for k in self.knowledge], key[1]))
+            self._deduction_cache = (key, Deduction([{"text": k["text"], "source": k["source"], "guess": k.get("original", k["text"]) != k["text"]} for k in self.knowledge], key[1]))
         return self._deduction_cache[1]
 
     def _relations(self) -> Relations:

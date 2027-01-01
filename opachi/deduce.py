@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime
 import re
 
+from . import kinds
 from .kin import ROLES, Kin, _join, _merge
 from .logic import Logic, key, words
 from .reasoning import flip_person, is_personal, lower_first, sentence
@@ -31,6 +32,11 @@ class Deduction:
         self.kin = Kin(sentences)
         self.names: dict[str, str] = dict(self.kin.aliases())  # "my dog" -> "Rex"
         self.inside: dict[str, tuple] = {}
+        self._capitals: dict[str, list] = {}  # "The capital of France is Paris": Paris is a city
+        for s in sentences:
+            m = re.match(r"^The (?:\w+ )?capital(?: city)? of .+ is ([A-Z][^,.]*)\.?$", s["text"].strip())
+            if m:
+                self._capitals.setdefault(key(words(m[1])), []).append((s["text"].strip(), s["source"]))
         twice = set()
         for s in sentences:
             text = s["text"].strip().rstrip(".!")
@@ -47,6 +53,7 @@ class Deduction:
         # "My sister Priya lives in Delhi" is about Priya
         plain = [{**s, "said": s["text"].strip(), "text": self._by_name(s["text"].strip())} for s in sentences]
         self._said = {p["text"]: p["said"] for p in plain}
+        self._guessed = {p["text"] for p in plain if p.get("guess")}  # "It is ..." with the name filled in, which can be wrong
         aliases = {key(words(k)): key(words(v)) for k, v in self.names.items()}
         self.scales = Scales(plain, aliases, self.today)
         ages = {k: (v[0], v[1][0]) for k, v in self.scales.values["age"].items() if v[2]}
@@ -118,13 +125,80 @@ class Deduction:
         found = self.scales.answer(question)
         if found:
             return self._reply(found[0], found[1], 0.0 if found[0].startswith("Your notes disagree") else 0.9)
-        return self._by_rules(question) or self._contents(question)
+        return self._by_rules(question) or self._other_kind(question) or self._contents(question)
+
+    # -- "Is India a fruit?"
+    def _named_kinds(self, name: str) -> list[tuple[str, tuple]]:
+        """[(kind word, proof)]: everything known about what this is."""
+        out = []
+        for (_, pred), claim in self.logic._claims_of(name):
+            pred = pred[1:] if pred[0] == "past" else pred
+            if pred[0] != "be" or len(pred) < 2 or True not in claim or claim[True].depth or not claim[True].sentences or claim[True].sentences[0][0] in self._guessed:
+                continue
+            word = kinds.noun(pred[1:])
+            if not kinds.known(word):
+                continue
+            # the sentence itself must say so: "<name> is a ... country"
+            said = re.search(rf"^(?:the |an? |my |our )?{re.escape(name.replace('my ', '', 1))}(?:s|es)?\b[^,.]{{0,40}}? (?:is|are|was|were) ((?:[\w'’-]+,? ){{0,6}}?){word}(?:s|es)?\b",
+                             claim[True].sentences[0][0], re.I)
+            if said and kinds.noun([w for w in words(said[1]) if w != ","] + [word]) == word:
+                out.append(("person" if word in ROLES else word, claim[True].sentences))
+        last = name.split()[-1]
+        if kinds.known(last):
+            out.append((last, ()))
+        if not out and name in {key(words(n)) for n in self.kin.names.values()}:
+            out.append(("person", ()))
+        for text, source in self._capitals.get(name, ()):
+            out.append(("city", ((text, source),)))
+        return out
+
+    def _other_kind(self, question: str):
+        """No, when what it is rules out what was asked: a country is not a fruit."""
+        toks = words(question.strip().rstrip("?").strip())
+        if len(toks) < 3 or toks[0] not in ("is", "are", "was", "were") or "not" in toks:
+            return None
+        rest = toks[1:]
+        for k in range(len(rest) - 1, 0, -1):
+            name = self.scales.thing(" ".join(rest[:k]), add=False)
+            options = [key(o.split()) for o in " ".join(rest[k:]).split(" or ")]
+            if rest[k] not in ("a", "an", "the") and toks[0] not in ("are", "were") or any(o == name for o in options):
+                continue
+            asked = [kinds.noun(o.split()) for o in options]
+            if not all(kinds.known(a) for a in asked) or any(len(o.split()) > 3 for o in options):
+                continue
+            facts = self._named_kinds(name)
+            if not facts:
+                continue
+            open_ = [a for a in asked if kinds.senses(name) & kinds._KIND[a] or not all(kinds.rules_out(f, a) for f, _ in facts)]
+            if open_ and not (len(asked) > 1 and len(open_) == 1 and open_[0] in [f for f, _ in facts]):
+                return None
+            is_a, proof = next((f for f in facts if f[0] in open_), None) or next((f for f in facts if f[1]), facts[0])
+            shown = " ".join(re.findall(r"[\w'’.-]+", question)[1:k + 1])  # as you wrote it, with capitals from the notes
+            written = self.logic.show.get(name, "")
+            if shown.islower() and written.lower().endswith(shown.split(" ", 1)[-1]) and not kinds.known(name.split()[-1]):
+                shown = re.sub(re.escape(shown.split(" ", 1)[-1]) + "$", lambda _: written[-len(shown.split(" ", 1)[-1]):], shown)
+            shown = re.sub(r"^(?:my|our)\b", "your", shown, flags=re.I)
+            other = next(a for a in asked if a not in open_)
+            many = toks[0] in ("are", "were")
+            if name.split()[-1] == is_a:  # "Is a dog a fruit?"
+                fact = f"{shown} {toks[0]} not {'' if many else kinds.article(other) + ' '}{rest[-1] if many else other}"
+            else:
+                fact = f"{shown} {toks[0]} {kinds.article(is_a)} {is_a}, not {kinds.article(other)} {other}"
+            lead = ("" if open_ else "No. ") + fact[0].upper() + fact[1:] + "."
+            steps = [{"kind": "evidence", "text": self._tell(t), "source": s, "sentence": self._said.get(t, t), "quoted": True} for t, s in proof]
+            steps.append({"kind": "inference", "source": "my reasoning", "text": kinds.why(is_a, other).capitalize() + ".", "quoted": True})
+            return lead, 0.9, steps
+        return None
 
     def _by_rules(self, question: str):
         q = question.strip().rstrip("?").strip()
         got = self.logic.yes_no(q)
         if got:
             verdict, proof, other = got
+            if verdict == "yes" and proof.sentences and all(t in self._guessed for t, _ in proof.sentences):
+                ruled_out = self._other_kind(question)
+                if ruled_out:
+                    return ruled_out
             if verdict == "conflict":
                 both = tuple(dict.fromkeys(proof.sentences + other.sentences))
                 return self._reply("Your notes disagree about this.", both, 0.0)
