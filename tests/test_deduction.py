@@ -119,6 +119,31 @@ class TestAmountsAndDates(unittest.TestCase):
         self.assertTrue(d.answer("Who is the tallest?")[0].startswith("P0 "))
 
 
+class TestAdvice(unittest.TestCase):
+    def test_may_i_and_how_long(self):
+        rows = [r["verdict"] for r in run(os.path.join(HERE, "advice.json"))]
+        self.assertEqual(rows.count("wrong"), 0)
+        self.assertGreaterEqual(rows.count("right"), 57)
+
+    def test_a_narrower_note_gives_it_depends(self):
+        m = told()
+        m.add_document("Honey should not be given to babies under one year. I must not eat peanuts.", "notes")
+        self.assertTrue(ask(m, "Can I give honey to a baby?").startswith("It depends."))
+        self.assertNotRegex(ask(m, "Can I eat almonds?") or "", "^No")
+
+    def test_a_length_is_not_a_time(self):
+        m = told()
+        m.add_document("The Nile is a young river, having followed its present course for about 15,000 years. The exam lasts 90 minutes.", "notes")
+        self.assertNotIn("15,000", ask(m, "How long is the Nile?") or "")
+        self.assertIn("90 minutes", ask(m, "How long is the exam?"))
+
+    def test_is_it_safe_is_not_about_the_last_topic(self):
+        m = told()
+        m.add_document("Bleach must not be mixed with ammonia. Wool should be washed in cold water.", "notes")
+        m.respond("Should I wash wool in cold water?")
+        self.assertTrue(m.respond("Is it safe to mix ammonia with bleach?")[0].startswith("No."))
+
+
 class TestKinds(unittest.TestCase):
     """"Is India a fruit?" once got sentences about a war and about sugar."""
 

@@ -380,7 +380,7 @@ def question_kind(text: str) -> str:
     if words[0] == "how" and (len(words) < 2 or words[1] not in {"many", "much", "old", "long", "far", "big", "tall", "high", "deep", "wide", "fast",
                                                          "heavy", "large", "often", "hot", "cold", "small", "short"}):
         return "how"
-    if words[0] in BE | {"do", "does", "did", "can", "could", "has", "have"}:
+    if words[0] in BE | {"do", "does", "did", "can", "could", "has", "have", "should", "must", "may"}:
         return "yesno"
     return "what"
 

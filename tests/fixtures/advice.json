@@ -1,0 +1,427 @@
+[
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can I store petrol near a heater?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Should petrol be stored near the heater?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Is it safe to store petrol near a heater?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can I store petrol in the garage?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can I throw an aerosol can into the fire?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Should I water plants in the evening?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Should plants be watered in the evening?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Should I water plants in the morning?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can residents use the gym before 10 pm?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can residents use the pool?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can visitors use the gym?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can pets enter the library?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can children enter the library?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can pets enter the garden?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can I take paracetamol with alcohol?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Is it okay to take paracetamol with alcohol?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can I take alcohol with paracetamol?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can I take paracetamol with water?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can I take paracetamol?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can cats eat lilies?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can dogs eat lilies?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can Anita speak Tamil?",
+"want": "yes",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Petrol must never be stored near a heater. Wet hands should not touch a plug. Aerosol cans must not be thrown into a fire. Plants should be watered in the evening. Residents may use the gym before 10 pm. Pets cannot enter the library. Paracetamol must not be taken with alcohol. Lilies are poisonous to cats. Anita can speak Tamil.",
+"q": "Can Anita speak French?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Can I throw batteries in the bin?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Can batteries be thrown in the bin?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Can I throw paper in the bin?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Can employees share passwords?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Should employees share files?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Can employees share lunch?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Can a guest park in the yard?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Should milk be drunk at night?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Should clothes be left outside?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Can passengers sit in the front seat?",
+"want": null,
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Does the shop give refunds?",
+"want": "no",
+"not": []
+},
+{
+"skill": "may I",
+"notes": "Batteries should not be thrown in the bin. Employees must not share passwords. A guest may park in the yard if the gate is open. Tenants must pay the rent by the 5th. Some people say that milk should not be drunk at night. If it rains, the clothes should not be left outside. Passengers under 12 must not sit in the front seat. The shop never gives refunds.",
+"q": "Does the shop give discounts?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long does curd keep in the fridge?",
+"want": [
+"five days"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long does curd last in the fridge?",
+"want": [
+"five days"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long does curd keep in the freezer?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long can I store curd in the fridge?",
+"want": [
+"five days"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long does milk keep?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long is the bridge?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long does the drive to Nashik take?",
+"want": [
+"3 to 4 hours"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long does the drive to Mumbai take?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long is the sofa warranty?",
+"want": [
+"18 months"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long is the fridge warranty?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long should I bake bread?",
+"want": [
+"35 minutes"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long should bread be baked?",
+"want": [
+"35 minutes"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long has Sana worked at Wipro?",
+"want": [
+"six years"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long has Sana worked at Infosys?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long is the visa valid?",
+"want": [
+"90 days"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long is the training?",
+"want": [
+"three days"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long should I soak lentils?",
+"want": [
+"30 minutes"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long should I soak rice?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long is Rohit?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long was the dog sick?",
+"want": null,
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long does the paint take to dry?",
+"want": [
+"4 hours"
+],
+"not": []
+},
+{
+"skill": "how long",
+"notes": "The paint dries in about 4 hours. Curd keeps for five days in the fridge. Tea with milk keeps for 2 hours. The bridge took 5 years to build. The drive to Nashik takes 3 to 4 hours. The sofa warranty lasts for 18 months. Bread should be baked for 35 minutes. Sana has worked at Wipro for six years. The library closes within 10 minutes. The visa is valid for 90 days. Leftover pizza should be eaten within two days. Rohit is 12 years old. The dog was sick two weeks ago. The training lasts three days. Lentils should be soaked for 30 minutes.",
+"q": "How long did the bridge take to build?",
+"want": [
+"5 years"
+],
+"not": []
+}
+]

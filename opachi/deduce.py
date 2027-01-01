@@ -11,6 +11,7 @@ import datetime
 import re
 
 from . import kinds
+from .advice import Advice
 from .kin import ROLES, Kin, _join, _merge
 from .logic import Logic, key, words
 from .reasoning import flip_person, is_personal, lower_first, sentence
@@ -55,6 +56,7 @@ class Deduction:
         self._said = {p["text"]: p["said"] for p in plain}
         self._guessed = {p["text"] for p in plain if p.get("guess")}  # "It is ..." with the name filled in, which can be wrong
         aliases = {key(words(k)): key(words(v)) for k, v in self.names.items()}
+        self.advice = Advice([p for p in plain if not p.get("guess")])
         self.scales = Scales(plain, aliases, self.today)
         ages = {k: (v[0], v[1][0]) for k, v in self.scales.values["age"].items() if v[2]}
         amounts = {k: (v[0], v[3][0]) for k, v in self.scales.price.items()}
@@ -125,6 +127,13 @@ class Deduction:
         found = self.scales.answer(question)
         if found:
             return self._reply(found[0], found[1], 0.0 if found[0].startswith("Your notes disagree") else 0.9)
+        found = self.advice.answer(question)
+        if found:
+            reply, confidence, proof = found
+            reply = re.sub(r"^(Yes|No|It depends)\. .*", r"\1.", reply, flags=re.S)
+            _, _, steps = self._reply("", proof, confidence)
+            said = " ".join(self._tell(t) for t, _ in proof)
+            return (f"{reply} {said}" if reply in ("Yes.", "No.", "It depends.") else said), confidence, [s for s in steps if s["kind"] == "evidence"]
         return self._by_rules(question) or self._other_kind(question) or self._contents(question)
 
     # -- "Is India a fruit?"

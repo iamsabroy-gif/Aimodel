@@ -1145,9 +1145,13 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
         if kind == "yesno":
             proof = (self._prove_either(text) or self._prove(text) or self._check_claim(text)
                      or self._can_question(text) or self._said_so(text))
+            modal = re.match(r"^\W*(?:can|could|may|should|must)\b", text, re.I)
+            if modal and proof and proof[0].startswith("No, not as far") and any(
+                    re.search(r"\b(?:not|never|cannot)\b|n't\b", t.get("sentence") or "") for t in proof[2]):
+                proof = None  # "I must not eat peanuts" is no reason to say no to almonds
             if proof and self._holds(text, proof):
                 return proof
-            hedged = links.closed_world(text)  # everything I know points elsewhere: a hedged no
+            hedged = None if modal else links.closed_world(text)  # everything I know points elsewhere: a hedged no
             if hedged:
                 return hedged[0], 0.6, hedged[1]
         if kind == "why":
@@ -1225,6 +1229,11 @@ class LearningModel(StudyMixin, WriterMixin, SmallTalkMixin, EverydayMixin, Note
                 steps = [s for _, s in near]
                 parts = [rsn.sentence(re.sub(r"^(?:On top of that, |In addition, |Also, )", "", near[0][0]))]
                 steps = steps[:1]
+            if modal:
+                last = stem(tokenize(text)[-1])
+                if not any(stem(t) == last for s in steps[:1] for t in tokenize(s.get("sentence") or s["text"])):
+                    return None  # "Can I eat chocolate?" has nothing to do with peanuts
+                parts, steps = parts[:1], [s for s in steps if s["kind"] != "inference"][:1]
             parts.insert(0, "I can't prove a yes or no from what I know, but here's what I found:")
             confidence *= 0.8
         if evidence is not None:  # keep what the feedback network needs to learn from

@@ -13,7 +13,7 @@ from collections import Counter
 
 from .model import LearningModel
 
-_HEDGE = re.compile(r"^(I can't|I'm not|I don't|No, not as far|My sources disagree|Your notes disagree)", re.I)
+_HEDGE = re.compile(r"^(I can't|It depends|I'm not|I don't|No, not as far|My sources disagree|Your notes disagree)", re.I)
 
 
 def verdict(reply: str | None, case: dict) -> str:

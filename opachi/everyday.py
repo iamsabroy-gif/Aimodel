@@ -427,6 +427,8 @@ class EverydayMixin:
     def follow_up(self, text: str) -> tuple[str, str | None]:
         """The question with 'she', 'it' or 'what about X' spelled out from the conversation, and a note
         saying what was taken to mean what (None if nothing changed)."""
+        if re.match(r"^\W*is it (?:not )?(?:safe|ok|okay|fine|all ?right|allowed|good|right|permitted)\b.* to \w", text, re.I):
+            return text, None  # this "it" is nothing said before
         ctx = getattr(self, "_context", None) or {}
         # Reuse a resolved subject and predicate only for a time/place pair.
         short = re.fullmatch(r"(?:and\s+)?(when|where)[?.!]*", text.strip(), re.I)
