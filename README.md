@@ -362,6 +362,9 @@ Rules can use *all, every, no, only, if, unless, only if, either ... or* and *ov
 - **"Usually" stays "probably"**: "Cats are lazy" gives "Probably yes". Maybes, opinions and hearsay prove nothing.
 - **Notes that contradict each other are shown**, not picked from.
 - **Forgetting or changing a note changes everything that followed from it.**
+- **Can I, should I, is it safe** (`advice.py`): "Bleach must not be mixed with vinegar" answers "Can I mix vinegar with bleach?" with "No".
+  A note with a condition the question leaves out ("babies under one year") gives "It depends" and the note.
+- **How long:** "Cooked food keeps for three to four days in the fridge" answers "How long can I keep cooked food in the fridge?"
 - **Different kinds of things rule each other out** (`kinds.py`): "Is India a fruit?" gives "No. India is a country, not a fruit."
   Words with two meanings, such as Apple or Mercury, are left open.
 
