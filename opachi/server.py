@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .datasets import import_dataset
 from .documents import DocumentError
-from .helper import Helper, HelperError, Unsure, asks_fact, follows_up, known_subject, may_try, related, split_question, wants_writing
+from .helper import Helper, HelperError, Unsure, asks_fact, follows_up, known_subject, may_try, readable, related, split_question, wants_writing
 from .model import LearningModel
 from .updater import UpdateError, Updater, env
 
@@ -180,6 +180,14 @@ class AppState:
             trace = [{"kind": s["kind"], "text": s["text"], "source": s["source"]}
                      for s in m.last_trace if s.get("source") != "my reasoning" or s["kind"] == "inference"]
             self.save()
+        if reply is None and helper and readable(text):  # the words differ: look by meaning, and answer only from what is there
+            try:
+                found = helper.read(text, list(m.knowledge))
+            except HelperError:
+                found = None  # the search failed; the helper may still know
+            if found:
+                return {"reply": found[0], "confidence": 0.6, "source": "reading",
+                        "trace": [{"kind": "note", "text": n["text"], "source": n["source"]} for n in found[1]]}
         if reply is None and helper and may_try(text):
             return self._help(text)
         return {"reply": reply, "confidence": round(float(confidence or 0), 2), "source": source, "trace": trace}
@@ -202,7 +210,7 @@ class AppState:
         except HelperError as e:
             return {"reply": None, "confidence": 0.0, "source": None, "trace": [], "error": str(e)}
         self._helped = text
-        trace = [{"kind": "helper", "text": f"Written by {self.helper.about['name']} on this device. It can be wrong.", "source": "chat helper"}]
+        trace = [{"kind": "helper", "text": "Written by a small language model on this device. It can be wrong.", "source": "chat helper"}]
         trace += [{"kind": "note", "text": n["text"], "source": n["source"]} for n in notes]
         return {"reply": reply, "confidence": 0.0, "source": "helper", "trace": trace, "notes": len(notes),
                 "check": self.helper.doubts}
@@ -274,6 +282,8 @@ class AppState:
                 self.job.state.update(error=f"{type(e).__name__}: {e}")
             finally:
                 self.job.state["running"] = False
+                if self.helper_on:
+                    self.helper.index_soon([k["text"] for k in self.model.knowledge])
 
         threading.Thread(target=run, daemon=True).start()
         return True
@@ -344,6 +354,7 @@ class AppState:
                 n = self.model.forget_entries([e for e in self.model.knowledge + self.model.shelf
                                                if e["text"] == text and e["source"] == source])
             self.save()
+            self.helper.index_soon([k["text"] for k in self.model.knowledge])  # what it kept about them goes too
         return n
 
     def forget_taught(self, prompt: str, response: str) -> int:
@@ -363,6 +374,8 @@ class AppState:
                     os.remove(path)
             self._load()
             self.save()
+            self.helper.forget()
+            self._helped = None
             self.job.state.update(kind=None, result=None, error=None, message="")
 
     def forget(self, text: str) -> int:

@@ -119,6 +119,37 @@ Run `termux-setup-storage` once to read your files, e.g.
 `/read /sdcard/Download/notes.txt`. Use `pkg install python-numpy`, not
 `pip install numpy` (pip tries to build numpy on the phone).
 
+## The chat helper (optional small models)
+
+Opachi answers from your notes with its own code. For what that can't do (writing messages, stories and ideas,
+translating, small talk), you can add a ready-made language model in **Brain > Chat helper**. It downloads once and then
+runs on the device; your messages and notes are not sent anywhere.
+
+| Choice | Model | Download | Device memory |
+|---|---|---|---|
+| Smaller | Qwen3 0.6B | 639 MB | 3 GB |
+| Balanced | Qwen3 1.7B | 1.1 GB | 6 GB |
+| Smartest, slow | Qwen3 4B | 2.5 GB | 8 GB |
+| Best, for computers | Qwen3 8B | 5.0 GB | 16 GB |
+
+A 25 MB model (MiniLM L6) comes along with any of them, to find notes that use other words than your question.
+
+- **Your notes come first.** The helper is asked only when Opachi has no answer of its own, and never fills gaps about
+  something your notes name. What it writes is not learned.
+- **Found by meaning:** it may read an answer out of your notes, but only if the words and every number are in one note.
+  *Why?* shows that note. It can still miss the point of a question, so check what matters.
+- **General facts** are shown only when it gives the same answer three times. That catches many made-up answers, not all.
+- **Drafts** are checked against your notes, and names, numbers and dates you never mentioned are listed.
+- It stays out of medical, legal and safety questions, and of questions about you.
+
+On a computer (Mac, Linux, Windows) install [llama.cpp](https://github.com/ggml-org/llama.cpp), which includes
+`llama-server` (`brew install llama.cpp` on a Mac), then start the app as below. The Android app has it built in.
+Downloads are checked against fixed SHA-256 sums.
+
+**Licences:** Qwen3 (Alibaba) and MiniLM (Sentence Transformers) are under Apache 2.0, and llama.cpp is under MIT. All
+three allow commercial use if their notices stay with the app. Check the terms of any dataset you ship, too:
+Wikipedia text needs credit and the same licence.
+
 ## The mobile app
 
 A phone-friendly app (installable to your home screen) where you add datasets, train, and chat. It is a

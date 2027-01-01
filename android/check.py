@@ -192,7 +192,7 @@ print("ok: closed, reopened and restored")
 # the chat helper: fetch the small model, then have it write something on the phone itself
 tap("Brain$")
 tap(r"^Smaller \(639 MB\)$")
-wait("^Ready. It uses 639 MB", 900)
+wait("^Ready. It uses 664 MB", 900)
 picture("5-helper-ready")
 tap("Chat$")
 say("Write a two line poem about rain", "chat helper . not from your notes, may be wrong", 240)

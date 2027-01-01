@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 from opachi import helper
-from opachi.helper import Helper, HelperError, Unsure, agree, follows_up, may_try, split_question, unsupported, wants_writing
+from opachi.helper import Helper, HelperError, Unsure, agree, backed, follows_up, may_try, readable, split_question, translation, unsupported, wants_writing
 from opachi.server import AppState
 
 ENGINE = textwrap.dedent('''\
@@ -27,8 +27,15 @@ ENGINE = textwrap.dedent('''\
             if self.headers["Authorization"] != "Bearer " + os.environ["LLAMA_API_KEY"]:
                 self.send_response(401); self.end_headers(); return
             b = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if "input" in b:  # "doctor" and "dentist" mean nearly the same; anything else is its own thing
+                rows = [[1.0, 0.1] if "dentist" in t or "doctor" in t else [0.0, 1.0] for t in b["input"]]
+                self.send_response(200); self.end_headers()
+                self.wfile.write(json.dumps({"data": [{"index": i, "embedding": r} for i, r in enumerate(rows)]}).encode()); return
             said = b["messages"][-1]["content"]
-            out = "Dear sister, see you on Monday!" if "message" in said else "Paris." if "France" in said else "Answer %%s." %% os.urandom(4).hex() if "Who is" in said else "ECHO " + b["messages"][0]["content"]
+            if "using only the notes" in b["messages"][0]["content"]:
+                said = said if "doctor for teeth" in said else ""
+                out = "Your dentist is Dr Mehta." if said else "NOT FOUND"
+            else: out = "Dear sister, see you on Monday!" if "message" in said else "Paris." if "France" in said else "Answer %%s." %% os.urandom(4).hex() if "Who is" in said else "ECHO " + b["messages"][0]["content"]
             self.send_response(200); self.end_headers()
             for part in (out[:5], out[5:]):
                 self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": {"content": part}}]}).encode() + b"\\n\\n")
@@ -65,6 +72,22 @@ class TestRules(unittest.TestCase):
         self.assertEqual(unsupported("Dear Mr Khanna,\n\nI'd like leave on Friday.\n\nBest regards,\n[Your Name]", sources), [])
         self.assertEqual(unsupported("I'd like leave on Friday. I'm back at 5 and Rahul will cover.", sources), ["5", "Rahul"])
 
+    def test_what_it_reads_out_must_be_in_the_notes(self):
+        notes = ["Curd keeps for five days in the fridge."]
+        self.assertTrue(backed("How long is yoghurt good?", "Curd keeps for five days.", notes))
+        self.assertFalse(backed("How long is yoghurt good?", "Curd keeps for seven days.", notes))
+        self.assertFalse(backed("How long is yoghurt good?", "The notes do not mention yoghurt.", notes))
+        self.assertFalse(backed("How old is Saturn?", "Saturn's orbital period is 29.45 years.", ["Saturn has an orbital period of 29.45 years."]))
+        self.assertFalse(backed("Where do bananas grow best?", "Bananas grow best in 135 countries.", ["Bananas are grown in 135 countries."]))
+        self.assertFalse(backed("Who runs the shop?", "Ravi runs the shop in Pune.", ["Ravi runs a school.", "The shop is in Pune."]))
+        self.assertTrue(readable("How long is yoghurt good?"))
+        self.assertFalse(readable("Can penguins fly?"))
+
+    def test_translation(self):
+        self.assertEqual(translation("Translate to Hindi: I am late."), ("Hindi", "I am late."))
+        self.assertEqual(translation("Please translate 'good morning' into Bengali"), ("Bengali", "good morning"))
+        self.assertIsNone(translation("Translate"))
+
     def test_several_questions(self):
         self.assertEqual(split_question("Where does my sister live and when does the insurance expire?"),
                          ["Where does my sister live?", "When does the insurance expire?"])
@@ -83,10 +106,11 @@ class TestWithEngine(unittest.TestCase):
         os.chmod(engine, os.stat(engine).st_mode | stat.S_IXUSR)
         os.makedirs(os.path.join(folder.name, "models"))
         open(os.path.join(folder.name, "models", "qwen3-0.6b.gguf"), "w").close()
+        open(os.path.join(folder.name, "models", "minilm.gguf"), "w").close()
         self.state = AppState(os.path.join(folder.name, "brain.json"), online=False)
         self.state.helper.engine = engine
         self.addCleanup(self.state.helper.stop)
-        self.state.model.add_document("My sister Priya lives in Delhi. My landlord is Mr Shah. The capital of France is Testville.", "notes")
+        self.state.model.add_document("My sister Priya lives in Delhi. My landlord is Mr Shah. My dentist is Dr Mehta. The capital of France is Testville.", "notes")
 
     def test_notes_answer_first(self):
         r = self.state.chat("What is the capital of France?")
@@ -104,6 +128,20 @@ class TestWithEngine(unittest.TestCase):
         self.assertEqual((r["source"], r["notes"], r["check"]), ("helper", 1, ["Monday"]))
         self.assertIn("isn't saved", self.state.rate(True)["message"])
         self.assertEqual(before, (len(self.state.model.memories), len(self.state.model.knowledge)))
+
+    def test_notes_are_found_by_meaning(self):
+        r = self.state.chat("Who is the doctor for teeth?")
+        self.assertEqual((r["reply"], r["source"]), ("Your dentist is Dr Mehta.", "reading"))
+        self.assertIn("My dentist is Dr Mehta.", [t["text"] for t in r["trace"]])
+
+    def test_what_was_erased_is_gone(self):
+        h = self.state.helper
+        h.index([k["text"] for k in self.state.model.knowledge])
+        self.assertTrue(os.path.exists(h._index_path))
+        h.index(["My sister Priya lives in Delhi."])
+        self.assertEqual(len(h._vectors), 1)
+        self.state.erase()
+        self.assertFalse(os.path.exists(h._index_path))
 
     def test_guess_is_not_shown(self):
         r = self.state.chat("Who is Darvin Oquell?")
@@ -153,13 +191,14 @@ class TestDownload(unittest.TestCase):
         with mock.patch.dict(helper.MODELS, {helper.DEFAULT: {**self.entry, **change}}), mock.patch.object(threading.Event, "wait", lambda *a: None), \
                 mock.patch.dict(os.environ, {"no_proxy": "127.0.0.1"}):
             h = Helper(self.folder, sys.executable)
+            h._todo = [helper.DEFAULT]
             h._fetch()
             return h
 
     def test_goes_on_where_it_stopped(self):
         h = self.fetch()
         self.assertEqual((h.error, self.ranges), ("", [0, 300_000]))
-        with open(h.path, "rb") as f:
+        with open(h.path(helper.DEFAULT), "rb") as f:
             self.assertEqual(f.read(), self.data)
         self.assertTrue(h.ready)
         h.delete()

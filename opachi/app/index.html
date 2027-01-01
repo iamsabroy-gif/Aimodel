@@ -158,11 +158,12 @@ ul.changes{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim)}
     </div>
     <div class="card">
       <h2>Chat helper</h2>
-      <div class="note">A small ready-made model (<span id="hName">…</span>) for what Opachi can't do itself: writing messages, stories and ideas, translating, and small talk. Opachi still answers first, from your notes. The helper runs on this device, so nothing you type is sent anywhere. It is often wrong about facts, so its replies are marked.</div>
+      <div class="note">Small ready-made models for what Opachi can't do itself: writing messages, stories and ideas, translating, small talk, and finding notes that use other words than your question. Opachi still answers first, from your notes. The helper runs on this device, so nothing you type is sent anywhere. It is often wrong about facts, so its replies are marked.</div>
       <div class="bar" id="hBarBox" hidden><i id="hBar"></i></div>
       <div class="note" id="hState"></div>
+      <div class="note" id="hName"></div>
       <label class="sw" id="hOnRow" hidden>Use the chat helper<input type="checkbox" id="hOn" style="width:auto"></label>
-      <div class="row" id="hChoices"></div>
+      <div class="row" style="flex-direction:column" id="hChoices"></div>
       <div class="row"><button class="secondary" id="hBtn" hidden></button></div>
     </div>
     <div class="card" id="backupCard" hidden>
@@ -262,6 +263,7 @@ $("compose").onsubmit = async (e) => {
       let html = esc(r.reply);
       if (r.source === "helper") { html = html.replace(/\n/g, "<br>") + `<div class="meta">chat helper${r.notes ? " + your notes" : " · not from your notes"}, may be wrong</div>`;
         if (r.check && r.check.length) html += `<div class="meta">Check before sending. You didn't mention: ${esc(r.check.join(", "))}</div>`; }
+      else if (r.source === "reading") html += `<div class="meta">found in your notes by meaning</div>`;
       else if (r.source === "several") html = html.replace(/\n/g, "<br>") + `<div class="meta"></div>`;
       else if (r.source !== "smalltalk" && r.source !== "noted" && r.source !== "calculation" && r.source !== "notebook" && r.source !== "clock") html += `<div class="meta">confidence ${r.confidence}</div>`;
       else html += `<div class="meta"></div>`;
@@ -290,18 +292,18 @@ let helperReady = false, helperPoll = null;
 const mb = (n) => Math.round(n / 1e6) + " MB";
 function showHelper(h) {
   helperReady = h.ready && h.on;
-  $("hName").textContent = `${h.ready || h.downloading ? h.name : "Qwen3"}, made by ${h.by}, ${h.licence} licence`;
+  $("hName").textContent = h.models.join(" · ");
   $("hBarBox").hidden = !h.downloading; $("hBar").style.width = 100 * h.done / h.size + "%";
   $("hOnRow").hidden = !h.ready; $("hOn").checked = h.on;
   $("hState").className = "note" + (h.error ? " err" : "");
   $("hState").textContent = h.error || h.why_not || (h.downloading ? (h.done >= h.size ? "Checking the file…" : `Downloading: ${mb(h.done)} of ${mb(h.size)}. Keep the app open.`)
-    : h.ready ? `Ready. It uses ${mb(h.size)} of storage.` : "Downloads once. Use Wi-Fi. The better one writes and knows more, but is slower and needs more memory.");
+    : h.ready ? `Ready. It uses ${mb(h.size)} of storage.` : "Downloads once. Use Wi-Fi. A bigger one writes better and knows more, but is slower.");
   const b = $("hBtn"); b.hidden = !h.downloading && !h.ready;
-  b.textContent = h.downloading ? "Cancel" : "Remove the chat helper";
+  b.textContent = h.downloading ? "Cancel" : "Remove the chat helper and its models";
   b.dataset.do = h.downloading ? "cancel" : "delete";
-  const box = $("hChoices"); box.hidden = !h.able || h.ready || h.downloading;
-  if (!box.hidden && !box.children.length) for (const c of h.choices) {
-    const o = document.createElement("button"); o.className = "secondary"; o.textContent = `${c.title} (${mb(c.size)})`;
+  const box = $("hChoices"); box.hidden = !h.able || h.downloading; box.innerHTML = "";
+  if (!box.hidden) for (const c of h.choices) {
+    const o = document.createElement("button"); o.className = "secondary"; o.textContent = `${h.ready ? "Switch to: " : ""}${c.title} (${mb(c.size)})`;
     o.onclick = () => helper("download", c.key).catch((e) => { $("hState").textContent = e.message; }); box.appendChild(o);
   }
   if (h.downloading && !helperPoll) helperPoll = setInterval(() => helper().catch(() => {}), 1000);
